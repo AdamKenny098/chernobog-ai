@@ -209,8 +209,8 @@ class VillageOverseerViewModel(application: Application) : AndroidViewModel(appl
             active.setDataSource(file.absolutePath)
             active.setOnPreparedListener {
                 if (player === active && generation == epoch && mutable.value.speak) {
-                    active.start()
-                    mutable.value = mutable.value.copy(speaking = true)
+                    if (runCatching { active.start() }.isSuccess) mutable.value = mutable.value.copy(speaking = true)
+                    else { releasePlayer(); mutable.value = mutable.value.copy(error = "Speech playback failed.") }
                 }
             }
             active.setOnCompletionListener { if (player === active) releasePlayer() }
