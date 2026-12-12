@@ -36,10 +36,10 @@ internal fun CommandCentre(state: ConversationState, navigate: (Int) -> Unit) {
             ModuleTile("Vault", "Memory & knowledge", Modifier.weight(1f)) { navigate(2) }
             ModuleTile("System", "Connection & device", Modifier.weight(1f)) { navigate(3) }
         }
+        ModuleTile("Character", "Attributes, skills & progression", Modifier.fillMaxWidth()) { navigate(4) }
         HorizontalDivider(color = ChernobogBorder)
         Text("UNDER DEVELOPMENT", color = ChernobogMuted, style = MaterialTheme.typography.labelLarge)
         listOf(
-            "Character" to "Attributes, skills & progression",
             "Quest Log" to "Objectives & habits",
             "Inner Circle" to "Relationships & commitments",
             "Workshop" to "Projects & development",
