@@ -33,28 +33,37 @@ internal object VillageLinks {
 internal fun villagePrefs(context: Context) = context.getSharedPreferences("village_connection", Context.MODE_PRIVATE)
 
 @Composable
-internal fun VillageAddress(content: @Composable (String) -> Unit) {
+internal fun VillageAddress(compact: Boolean = false, content: @Composable (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { villagePrefs(context) }
     var saved by remember { mutableStateOf(prefs.getString("origin", "").orEmpty()) }
     var draft by remember { mutableStateOf(saved) }
     var error by remember { mutableStateOf<String?>(null) }
-    Text("VILLAGE CONNECTION", color = ChernobogAmberBright, style = MaterialTheme.typography.labelLarge)
-    OutlinedTextField(value = draft, onValueChange = { draft = it; error = null },
-        label = { Text("Private Village HTTPS address") }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
-    Button(onClick = {
-        try {
-            val normalized = VillageLinks.origin(draft)
-            prefs.edit().putString("origin", normalized).apply()
-            saved = normalized
-            draft = normalized
-            error = null
-        } catch (_: Exception) { error = "Enter the Village HTTPS origin, including its port if needed." }
-    }) { Text("Save Village address") }
-    error?.let { Text(it, color = ChernobogDanger) }
-    if (saved.isNotBlank()) key(saved) { content(saved) }
-    else Text("Configure your existing private Village address to enable this module.", color = ChernobogMuted)
+    var editing by remember { mutableStateOf(saved.isBlank() || !compact) }
+    if (compact && !editing) {
+        TextButton(onClick = { editing = true }) { Text("Change Village address") }
+    } else {
+        Text("VILLAGE CONNECTION", color = ChernobogAmberBright, style = MaterialTheme.typography.labelLarge)
+        OutlinedTextField(value = draft, onValueChange = { draft = it; error = null },
+            label = { Text("Private Village HTTPS address") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                try {
+                    val normalized = VillageLinks.origin(draft)
+                    prefs.edit().putString("origin", normalized).apply()
+                    saved = normalized
+                    draft = normalized
+                    error = null
+                    editing = !compact
+                } catch (_: Exception) { error = "Enter the Village HTTPS origin, including its port if needed." }
+            }) { Text("Save Village address") }
+            if (compact && saved.isNotBlank()) TextButton(onClick = { draft = saved; editing = false }) { Text("Cancel") }
+        }
+        error?.let { Text(it, color = ChernobogDanger) }
+    }
+    if (saved.isNotBlank() && (!compact || !editing)) key(saved) { content(saved) }
+    else if (saved.isBlank()) Text("Configure your existing private Village address to enable this module.", color = ChernobogMuted)
 }
 
 @Composable
