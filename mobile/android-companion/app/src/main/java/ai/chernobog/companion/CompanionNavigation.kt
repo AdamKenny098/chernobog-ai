@@ -59,6 +59,7 @@ fun CompanionNavigation(model: ConversationViewModel, companion: @Composable () 
                 6 -> LifeModule("Inner Circle", "Manage your commitments and shared goals. No inferred affection scores or automated messages.", listOf("Social Codex" to "life-social", "Companion / Theo" to "life-companion")) { selected = 0 }
                 7 -> WorkshopPanel(back = { selected = 0 }, openVault = { selected = 2 })
                 8 -> TradeHallPanel { selected = 0 }
+                11 -> ReminderControlPanel { selected = 0 }
                 10 -> LifeModule("Overseer guidance", "Ask the Village Overseer about your current quests and progression.", listOf("Open quest guidance" to "life-overseer")) { selected = 0 }
                 else -> CommandCentre(state) { selected = it }
             }
