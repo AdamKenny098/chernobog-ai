@@ -26,19 +26,19 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 
 @Composable
-fun CompanionNavigation(model: ConversationViewModel, companion: @Composable () -> Unit) {
+fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerViewModel, companion: @Composable () -> Unit) {
     var selected by rememberSaveable { mutableStateOf(0) }
     val state by model.state.collectAsState()
     val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val navigate: (Int) -> Unit = { destination ->
-        if (destination != selected) model.stopAudio()
+        if (destination != selected) { model.stopAudio(); overseer.stop() }
         selected = destination
     }
     androidx.activity.compose.BackHandler(enabled = selected != 0) { navigate(0) }
     val titles = listOf("Home", "Overseer", "Vault", "System")
     val symbols = listOf("⌂", "◉", "◇", "⚙")
-    val primary = if (selected > 3) 0 else selected
+    val primary = if (selected == 12) 1 else if (selected > 3) 0 else selected
     Scaffold(
         topBar = {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp),
@@ -53,7 +53,7 @@ fun CompanionNavigation(model: ConversationViewModel, companion: @Composable () 
         bottomBar = {
             if (!landscape) NavigationBar(containerColor = ChernobogPanel) {
                 titles.forEachIndexed { index, title ->
-                    NavigationBarItem(selected = primary == index, onClick = { navigate(index) },
+                    NavigationBarItem(selected = primary == index, onClick = { navigate(if (index == 1) 12 else index) },
                         icon = { Text(symbols[index]) }, label = { Text(title) })
                 }
             }
@@ -64,9 +64,9 @@ fun CompanionNavigation(model: ConversationViewModel, companion: @Composable () 
                 Surface(color = ChernobogPanel, modifier = Modifier.width(104.dp).fillMaxHeight()) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(4.dp)) {
                         titles.forEachIndexed { index, title ->
-                            if (primary == index) Button(onClick = { navigate(index) }, modifier = Modifier.fillMaxWidth(),
+                            if (primary == index) Button(onClick = { navigate(if (index == 1) 12 else index) }, modifier = Modifier.fillMaxWidth(),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text(title) }
-                            else TextButton(onClick = { navigate(index) }, modifier = Modifier.fillMaxWidth(),
+                            else TextButton(onClick = { navigate(if (index == 1) 12 else index) }, modifier = Modifier.fillMaxWidth(),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text(title) }
                         }
                     }
@@ -87,6 +87,7 @@ fun CompanionNavigation(model: ConversationViewModel, companion: @Composable () 
                     9 -> CyberdeckPanel(state, navigate)
                     10 -> LifeModule("Overseer guidance", "Ask the Village Overseer about your current quests and progression.", listOf("Open quest guidance" to "life-overseer")) { navigate(0) }
                     11 -> ReminderControlPanel { navigate(0) }
+                    12 -> VillageOverseerPanel(overseer, landscape, { navigate(1) }, { navigate(10) })
                     else -> CommandCentre(state, navigate)
                 }
             }
