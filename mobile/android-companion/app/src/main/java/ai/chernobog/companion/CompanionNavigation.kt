@@ -30,6 +30,7 @@ fun CompanionNavigation(model: ConversationViewModel, companion: @Composable () 
     var selected by rememberSaveable { mutableStateOf(0) }
     val state by model.state.collectAsState()
     Scaffold(
+        topBar = { Row(Modifier.fillMaxWidth().statusBarsPadding(), horizontalArrangement = Arrangement.End) { MobileUpdateControl() } },
         containerColor = ChernobogBackground,
         bottomBar = {
             NavigationBar(containerColor = ChernobogPanel) {
