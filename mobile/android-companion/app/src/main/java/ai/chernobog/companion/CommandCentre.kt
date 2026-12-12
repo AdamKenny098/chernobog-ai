@@ -42,24 +42,8 @@ internal fun CommandCentre(state: ConversationState, navigate: (Int) -> Unit) {
         ModuleTile("Workshop", "Shared projects & tasks", Modifier.fillMaxWidth()) { navigate(7) }
         ModuleTile("Trade Hall", "Virtual capital & agent monitoring", Modifier.fillMaxWidth()) { navigate(8) }
         ModuleTile("Reminders", "Server-authorised notifications", Modifier.fillMaxWidth()) { navigate(11) }
+        ModuleTile("Cyberdeck", "Landscape operator terminal", Modifier.fillMaxWidth()) { navigate(9) }
         HorizontalDivider(color = ChernobogBorder)
-        Text("UNDER DEVELOPMENT", color = ChernobogMuted, style = MaterialTheme.typography.labelLarge)
-        listOf(
-            "Cyberdeck" to "Landscape interface"
-        ).chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { (name, description) ->
-                    Surface(modifier = Modifier.weight(1f), color = ChernobogPanel,
-                        shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, ChernobogBorder)) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(name, style = MaterialTheme.typography.titleSmall)
-                            Text(description, color = ChernobogMuted, style = MaterialTheme.typography.bodySmall)
-                            Text("PLANNED", color = ChernobogMuted, style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-            }
-        }
         Text("CHERNOBOG OS / " + BuildConfig.VERSION_NAME, color = ChernobogMuted, style = MaterialTheme.typography.labelSmall)
     }
 }
