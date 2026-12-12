@@ -20,7 +20,7 @@ import androidx.core.content.ContextCompat
 
 @Composable
 internal fun CyberdeckPanel(state: ConversationState, navigate: (Int) -> Unit) {
-    val modules = listOf("Voice & chat" to 1, "Vault" to 2, "Character" to 4, "Quest Log" to 5,
+    val modules = listOf("Overseer" to 12, "Phone core" to 1, "Vault" to 2, "Character" to 4, "Quest Log" to 5,
         "Inner Circle" to 6, "Workshop" to 7, "Trade Hall" to 8, "Reminders" to 11, "System" to 3)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
