@@ -54,6 +54,7 @@ fun CompanionNavigation(model: ConversationViewModel, companion: @Composable () 
                 1 -> ConversationPanel(model, state) { selected = 3 }
                 2 -> MemoryPanel()
                 3 -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion)
+                4 -> LifeModule("Character", "View your existing character, progression, attributes and skills.", listOf("Character sheet" to "character-name", "Class and skills" to "life-class", "Attributes" to "life-attributes", "Achievements" to "life-achievements")) { selected = 0 }
                 10 -> LifeModule("Overseer guidance", "Ask the Village Overseer about your current quests and progression.", listOf("Open quest guidance" to "life-overseer")) { selected = 0 }
                 else -> CommandCentre(state) { selected = it }
             }
