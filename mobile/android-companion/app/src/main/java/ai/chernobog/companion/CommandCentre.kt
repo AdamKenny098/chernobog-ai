@@ -24,12 +24,12 @@ internal fun CommandCentre(state: ConversationState, navigate: (Int) -> Unit) {
         Surface(shape = RoundedCornerShape(16.dp), color = ChernobogPanelRaised,
             border = BorderStroke(1.dp, ChernobogBorder), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("CHERNOBOG VOICE & CHAT", color = ChernobogAmberBright, style = MaterialTheme.typography.labelLarge)
-                Text(state.status, style = MaterialTheme.typography.titleMedium)
-                state.error?.let { Text(it, color = ChernobogDanger, style = MaterialTheme.typography.bodySmall) }
-                Button(onClick = { navigate(1) }, modifier = Modifier.fillMaxWidth()) { Text("Open communication") }
+                Text("THE OVERSEER", color = ChernobogAmberBright, style = MaterialTheme.typography.labelLarge)
+                Text("Private Village connection", style = MaterialTheme.typography.titleMedium)
+                Button(onClick = { navigate(12) }, modifier = Modifier.fillMaxWidth()) { Text("Open communication") }
             }
         }
+        ModuleTile("Phone core", "Existing conversation & continuous voice", Modifier.fillMaxWidth()) { navigate(1) }
         ModuleTile("Overseer guidance", "Village quest guidance", Modifier.fillMaxWidth()) { navigate(10) }
         Text("ACTIVE MODULES", color = ChernobogMuted, style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
