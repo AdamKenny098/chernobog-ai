@@ -30,23 +30,30 @@ fun CompanionNavigation(model: ConversationViewModel, companion: @Composable () 
     var selected by rememberSaveable { mutableStateOf(0) }
     val state by model.state.collectAsState()
     Scaffold(
-        topBar = { Row(Modifier.fillMaxWidth().statusBarsPadding(), horizontalArrangement = Arrangement.End) { MobileUpdateControl() } },
+        topBar = {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("CHERNOBOG OS", modifier = Modifier.weight(1f), color = ChernobogAmberBright,
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                MobileUpdateControl()
+            }
+        },
         containerColor = ChernobogBackground,
         bottomBar = {
             NavigationBar(containerColor = ChernobogPanel) {
-                listOf("Conversation", "Memory", "Companion", "Settings").forEachIndexed { index, title ->
+                listOf("Home", "Overseer", "Vault", "System").forEachIndexed { index, title ->
                     NavigationBarItem(selected = selected == index, onClick = { if (index != selected) model.stopAudio(); selected = index },
-                        icon = { Text(listOf("◉", "◇", "⌘", "⚙")[index]) }, label = { Text(title) })
+                        icon = { Text(listOf("⌂", "◉", "◇", "⚙")[index]) }, label = { Text(title) })
                 }
             }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).imePadding()) {
             when (selected) {
-                0 -> ConversationPanel(model, state) { selected = 3 }
-                1 -> MemoryPanel()
-                2 -> companion()
-                else -> ConversationSettings(model, state)
+                0 -> CommandCentre(state) { selected = it }
+                1 -> ConversationPanel(model, state) { selected = 3 }
+                2 -> MemoryPanel()
+                else -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion)
             }
         }
     }
@@ -64,7 +71,7 @@ private fun ConversationPanel(model: ConversationViewModel, state: ConversationS
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("CHERNOBOG", color = ChernobogAmberBright, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("THE OVERSEER", color = ChernobogAmberBright, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("PRIVATE CONVERSATION", style = MaterialTheme.typography.labelSmall, color = ChernobogMuted)
             }
             TextButton(onClick = model::newConversation, enabled = !state.busy && !state.recording) { Text("New") }
