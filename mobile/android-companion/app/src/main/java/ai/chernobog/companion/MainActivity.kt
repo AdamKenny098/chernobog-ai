@@ -11,9 +11,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 class MainActivity :
     ComponentActivity() {
     private var conversationModel: ConversationViewModel? = null
+    private var villageModel: VillageOverseerViewModel? = null
 
     override fun onStop() {
         conversationModel?.stopAudio()
+        villageModel?.stop()
         super.onStop()
     }
     override fun onCreate(
@@ -50,7 +52,9 @@ class MainActivity :
 
                 val conversation: ConversationViewModel = viewModel()
                 conversationModel = conversation
-                CompanionNavigation(conversation) {
+                val overseer: VillageOverseerViewModel = viewModel()
+                villageModel = overseer
+                CompanionNavigation(conversation, overseer) {
                     CompanionScreen(
                     state =
                         state,
