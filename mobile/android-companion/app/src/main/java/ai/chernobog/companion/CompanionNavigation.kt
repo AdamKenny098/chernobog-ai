@@ -57,6 +57,7 @@ fun CompanionNavigation(model: ConversationViewModel, companion: @Composable () 
                 4 -> LifeModule("Character", "View your existing character, progression, attributes and skills.", listOf("Character sheet" to "character-name", "Class and skills" to "life-class", "Attributes" to "life-attributes", "Achievements" to "life-achievements")) { selected = 0 }
                 5 -> LifeModule("Quest Log", "Complete daily and weekly quests through the existing server ledger. XP is awarded there, not on this phone.", listOf("Quest board" to "quest-log", "Vitality journal" to "life-vitality", "Chronicle" to "life-chronicle")) { selected = 0 }
                 6 -> LifeModule("Inner Circle", "Manage your commitments and shared goals. No inferred affection scores or automated messages.", listOf("Social Codex" to "life-social", "Companion / Theo" to "life-companion")) { selected = 0 }
+                7 -> WorkshopPanel(back = { selected = 0 }, openVault = { selected = 2 })
                 10 -> LifeModule("Overseer guidance", "Ask the Village Overseer about your current quests and progression.", listOf("Open quest guidance" to "life-overseer")) { selected = 0 }
                 else -> CommandCentre(state) { selected = it }
             }
