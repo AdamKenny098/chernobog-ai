@@ -41,6 +41,7 @@ internal fun CommandCentre(state: ConversationState, navigate: (Int) -> Unit) {
         ModuleTile("Inner Circle", "Relationships & commitments", Modifier.fillMaxWidth()) { navigate(6) }
         ModuleTile("Workshop", "Shared projects & tasks", Modifier.fillMaxWidth()) { navigate(7) }
         ModuleTile("Trade Hall", "Virtual capital & agent monitoring", Modifier.fillMaxWidth()) { navigate(8) }
+        ModuleTile("Reminders", "Server-authorised notifications", Modifier.fillMaxWidth()) { navigate(11) }
         HorizontalDivider(color = ChernobogBorder)
         Text("UNDER DEVELOPMENT", color = ChernobogMuted, style = MaterialTheme.typography.labelLarge)
         listOf(
