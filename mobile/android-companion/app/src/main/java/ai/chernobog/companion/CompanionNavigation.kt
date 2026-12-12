@@ -29,39 +29,66 @@ import androidx.core.content.ContextCompat
 fun CompanionNavigation(model: ConversationViewModel, companion: @Composable () -> Unit) {
     var selected by rememberSaveable { mutableStateOf(0) }
     val state by model.state.collectAsState()
+    val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val navigate: (Int) -> Unit = { destination ->
+        if (destination != selected) model.stopAudio()
+        selected = destination
+    }
+    androidx.activity.compose.BackHandler(enabled = selected != 0) { navigate(0) }
+    val titles = listOf("Home", "Overseer", "Vault", "System")
+    val symbols = listOf("⌂", "◉", "◇", "⚙")
+    val primary = if (selected > 3) 0 else selected
     Scaffold(
         topBar = {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text("CHERNOBOG OS", modifier = Modifier.weight(1f), color = ChernobogAmberBright,
+                Text(if (landscape) "CHERNOBOG / CYBERDECK" else "CHERNOBOG OS",
+                    modifier = Modifier.weight(1f), color = ChernobogAmberBright,
                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 MobileUpdateControl()
             }
         },
         containerColor = ChernobogBackground,
         bottomBar = {
-            NavigationBar(containerColor = ChernobogPanel) {
-                listOf("Home", "Overseer", "Vault", "System").forEachIndexed { index, title ->
-                    NavigationBarItem(selected = (if (selected > 3) 0 else selected) == index, onClick = { if (index != selected) model.stopAudio(); selected = index },
-                        icon = { Text(listOf("⌂", "◉", "◇", "⚙")[index]) }, label = { Text(title) })
+            if (!landscape) NavigationBar(containerColor = ChernobogPanel) {
+                titles.forEachIndexed { index, title ->
+                    NavigationBarItem(selected = primary == index, onClick = { navigate(index) },
+                        icon = { Text(symbols[index]) }, label = { Text(title) })
                 }
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).imePadding()) {
-            when (selected) {
-                0 -> CommandCentre(state) { selected = it }
-                1 -> ConversationPanel(model, state) { selected = 3 }
-                2 -> MemoryPanel()
-                3 -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion)
-                4 -> LifeModule("Character", "View your existing character, progression, attributes and skills.", listOf("Character sheet" to "character-name", "Class and skills" to "life-class", "Attributes" to "life-attributes", "Achievements" to "life-achievements")) { selected = 0 }
-                5 -> LifeModule("Quest Log", "Complete daily and weekly quests through the existing server ledger. XP is awarded there, not on this phone.", listOf("Quest board" to "quest-log", "Vitality journal" to "life-vitality", "Chronicle" to "life-chronicle")) { selected = 0 }
-                6 -> LifeModule("Inner Circle", "Manage your commitments and shared goals. No inferred affection scores or automated messages.", listOf("Social Codex" to "life-social", "Companion / Theo" to "life-companion")) { selected = 0 }
-                7 -> WorkshopPanel(back = { selected = 0 }, openVault = { selected = 2 })
-                8 -> TradeHallPanel { selected = 0 }
-                11 -> ReminderControlPanel { selected = 0 }
-                10 -> LifeModule("Overseer guidance", "Ask the Village Overseer about your current quests and progression.", listOf("Open quest guidance" to "life-overseer")) { selected = 0 }
-                else -> CommandCentre(state) { selected = it }
+        Row(Modifier.fillMaxSize().padding(padding).imePadding()) {
+            if (landscape) {
+                Surface(color = ChernobogPanel, modifier = Modifier.width(104.dp).fillMaxHeight()) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(4.dp)) {
+                        titles.forEachIndexed { index, title ->
+                            if (primary == index) Button(onClick = { navigate(index) }, modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text(title) }
+                            else TextButton(onClick = { navigate(index) }, modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text(title) }
+                        }
+                    }
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                when (selected) {
+                    0 -> CommandCentre(state, navigate)
+                    1 -> if (landscape) CyberdeckConversation(model, state) { navigate(3) }
+                         else ConversationPanel(model, state) { navigate(3) }
+                    2 -> MemoryPanel()
+                    3 -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion)
+                    4 -> LifeModule("Character", "View your existing character, progression, attributes and skills.", listOf("Character sheet" to "character-name", "Class and skills" to "life-class", "Attributes" to "life-attributes", "Achievements" to "life-achievements")) { navigate(0) }
+                    5 -> LifeModule("Quest Log", "Complete daily and weekly quests through the existing server ledger. XP is awarded there, not on this phone.", listOf("Quest board" to "quest-log", "Vitality journal" to "life-vitality", "Chronicle" to "life-chronicle")) { navigate(0) }
+                    6 -> LifeModule("Inner Circle", "Manage your commitments and shared goals. No inferred affection scores or automated messages.", listOf("Social Codex" to "life-social", "Companion / Theo" to "life-companion")) { navigate(0) }
+                    7 -> WorkshopPanel(back = { navigate(0) }, openVault = { navigate(2) })
+                    8 -> TradeHallPanel { navigate(0) }
+                    9 -> CyberdeckPanel(state, navigate)
+                    10 -> LifeModule("Overseer guidance", "Ask the Village Overseer about your current quests and progression.", listOf("Open quest guidance" to "life-overseer")) { navigate(0) }
+                    11 -> ReminderControlPanel { navigate(0) }
+                    else -> CommandCentre(state, navigate)
+                }
             }
         }
     }
