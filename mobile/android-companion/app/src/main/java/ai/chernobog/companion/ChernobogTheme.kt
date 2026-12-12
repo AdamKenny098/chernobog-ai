@@ -6,28 +6,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 val ChernobogBackground =
-    Color(0xFF07090A)
+    Color(0xFF0B0B0F)
 
 val ChernobogPanel =
-    Color(0xFF0D1012)
+    Color(0xFF15151B)
 
 val ChernobogPanelRaised =
-    Color(0xFF121619)
+    Color(0xFF202029)
 
 val ChernobogAmber =
-    Color(0xFFE38A32)
+    Color(0xFFC85B70)
 
 val ChernobogAmberBright =
-    Color(0xFFFFA94D)
+    Color(0xFFF19AA9)
 
 val ChernobogText =
-    Color(0xFFE6E2DB)
+    Color(0xFFE8E8ED)
 
 val ChernobogMuted =
-    Color(0xFF8B8984)
+    Color(0xFFA9A9B5)
 
 val ChernobogBorder =
-    Color(0xFF3A2B1D)
+    Color(0xFF41343E)
 
 val ChernobogSuccess =
     Color(0xFF64C88A)
@@ -40,7 +40,7 @@ private val ChernobogColors =
         primary =
             ChernobogAmber,
         onPrimary =
-            Color.Black,
+            Color(0xFF19090D),
         secondary =
             ChernobogAmberBright,
         background =
