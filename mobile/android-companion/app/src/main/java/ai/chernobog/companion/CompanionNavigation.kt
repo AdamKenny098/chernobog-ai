@@ -42,7 +42,7 @@ fun CompanionNavigation(model: ConversationViewModel, companion: @Composable () 
         bottomBar = {
             NavigationBar(containerColor = ChernobogPanel) {
                 listOf("Home", "Overseer", "Vault", "System").forEachIndexed { index, title ->
-                    NavigationBarItem(selected = selected == index, onClick = { if (index != selected) model.stopAudio(); selected = index },
+                    NavigationBarItem(selected = (if (selected > 3) 0 else selected) == index, onClick = { if (index != selected) model.stopAudio(); selected = index },
                         icon = { Text(listOf("⌂", "◉", "◇", "⚙")[index]) }, label = { Text(title) })
                 }
             }
@@ -53,7 +53,9 @@ fun CompanionNavigation(model: ConversationViewModel, companion: @Composable () 
                 0 -> CommandCentre(state) { selected = it }
                 1 -> ConversationPanel(model, state) { selected = 3 }
                 2 -> MemoryPanel()
-                else -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion)
+                3 -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion)
+                10 -> LifeModule("Overseer guidance", "Ask the Village Overseer about your current quests and progression.", listOf("Open quest guidance" to "life-overseer")) { selected = 0 }
+                else -> CommandCentre(state) { selected = it }
             }
         }
     }
@@ -71,8 +73,8 @@ private fun ConversationPanel(model: ConversationViewModel, state: ConversationS
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("THE OVERSEER", color = ChernobogAmberBright, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("PRIVATE CONVERSATION", style = MaterialTheme.typography.labelSmall, color = ChernobogMuted)
+                Text("CHERNOBOG VOICE & CHAT", color = ChernobogAmberBright, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("PHONE CORE / PRIVATE CONVERSATION", style = MaterialTheme.typography.labelSmall, color = ChernobogMuted)
             }
             TextButton(onClick = model::newConversation, enabled = !state.busy && !state.recording) { Text("New") }
         }
