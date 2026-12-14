@@ -1,5 +1,17 @@
 # Implementation tracker
 
+The owner authorised repository-side progression with Nitro verification deferred. The table retains the original requirement inventory. Current branch implementation and verification are recorded in the [release checklist](RELEASE-CHECKLIST.md).
+
+| Phase | Current branch scope |
+| --- | --- |
+| 0 | Source and isolated backend baseline recorded. Live Nitro and current device inventory deferred. |
+| I | Visual foundation, four navigation glyphs, shared Compose controls, and rendered 14-view fixture gallery plus states. |
+| II | Typed shell, history, retained screen state, module directory and shared gateway extraction. Legacy renderer is retained as inactive source pending parity verification. |
+| III | Native Command Centre, paired Overseer text, Vault and settings presentation. |
+| IV | Character, Quest Log, Workshop, Trade Hall, Village, diagnostics, Cookbook and Reminders. Inner Circle stays explicitly browser-backed while the native API is absent. |
+| V | Voice controls, responsive shell, component contrast, service details and browser fixture layout checks. Device accessibility and performance remain open. |
+| VI | Release checklist, prototype evidence and development notes. Final package identity, signing, native visuals, device tests and isolated OTA are unverified. |
+
 | Requirement | Module or scope | Status | Relevant files | Test evidence | Visual evidence or dependency |
 | --- | --- | --- | --- | --- | --- |
 | 01.2, 02, 24.0, 27 | Source, baseline and branch | Source audited. Runtime gate open. | [Baseline audit](BASELINE-AUDIT.md), [Inventory](MODULE-INVENTORY.md), [API gaps](API-GAP-REGISTER.md) | [Test report](TEST-REPORT.md) | Existing app screenshots unavailable. Nitro and S20 FE evidence needed. |
