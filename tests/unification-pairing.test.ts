@@ -27,7 +27,7 @@ test("the gateway honors existing Android pairing and device revocation", async 
   const request = () => handleGateway(
     new Request("https://gateway.invalid", { headers: { authorization: "Bearer " + token } }),
     ["ready"], authenticatePersonalAssistanceMobileRequest,
-    { CHERNOBOG_UNIFICATION_OWNER_DEVICES: device.deviceId },
+    { ...process.env, NODE_ENV: "test", CHERNOBOG_UNIFICATION_OWNER_DEVICES: device.deviceId },
   );
   assert.equal((await request()).status, 200);
   pairing.revokePersonalAssistanceMobileDevice(device.deviceId);

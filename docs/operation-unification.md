@@ -29,7 +29,7 @@ The mobile integration keeps the previous Overseer, voice, memory and Life Syste
 | 4. Diagnostics | Staging verified in part | Structured host and service data, independent probes and native display built. No automatic Overseer context injection, external connectivity probe or journal detail. |
 | 5. Standalone Mobile | Partial | Native gateway views built for the eight named modules. Legacy browser-backed controls and the previous direct voice configuration remain; physical device test pending. |
 | 6. Cookbook 0.1 | Staging verified in part | Recipe CRUD and persistence tests passed; the Compose UI built. Test entry, editing and deletion confirmation on the phone. |
-| 7. Nitro Android and OTA | Staging verified in part | Installed private JDK and Android SDK. Release, signing and publication verification are tracked below. Production signing needs the existing key. |
+| 7. Nitro Android and OTA | Staging verified in part | Nitro compiled the unsigned release and passed debug unit tests. Signing, publish and rollback worked in a separate OTA fixture with a disposable test key. Production signing still needs the existing key. |
 
 The operation lives on the `integration/operation-unification` branch in both repositories. The Village progression endpoint is `c2a20a41063301e2170007aa3f36e870701b7c41`. This core handover ships with the reviewed integration commit. Branches remain unmerged.
 
@@ -67,7 +67,10 @@ Copy the two reviewed commit SHAs from GitHub after branch publication. This blo
   test "$(node -p 'process.versions.node.split(".")[0]')" -ge 22
   df -h "$stage"
   for port in 3300 3320; do
-    ! ss -H -ltn "sport = :$port" | grep -q .
+    if ss -H -ltn "sport = :$port" | grep -q .; then
+      printf 'Staging port occupied: %s\n' "$port" >&2
+      exit 1
+    fi
   done
   git clone --single-branch -b "$branch" https://github.com/AdamKenny098/chernobog-ai.git "$stage/core"
   git clone --single-branch -b "$branch" https://github.com/AdamKenny098/chernobog-village.git "$stage/village"
@@ -123,6 +126,7 @@ A debug APK uses a different signing identity from the production package. Use a
 - Village: 41 existing tests passed.
 - Windows: Android debug unit tests and APK compilation passed. The first launcher attempt could not write to the existing Gradle cache. The staging build used a separate writable cache and the existing dependencies.
 - SDK: verified the JDK archive against its vendor SHA-256 and the Android tools archive against the official repository index. Installed Android API 37.0 and Build Tools 36.0.0 privately on Nitro. The Gradle wrapper is pinned by its published distribution hash.
+- Nitro Android: debug unit tests and unsigned release APK build passed. An isolated rehearsal built and signed a candidate with a disposable test key, verified the fixture signing chain, published and rolled back the fixture manifest, and rejected a stale manifest hash. The production manifest hash matched before and after the rehearsal.
 - Candidate version is 3.1.0-rc.1 (code 12), above the observed OTA version 3.0.0-rc.1 (code 11).
 
 ## Approved OTA publication and rollback
