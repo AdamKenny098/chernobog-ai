@@ -1,6 +1,6 @@
 # Nitro staging and release evidence
 
-Phase 0 requires a current read-only snapshot of Nitro. Run the following in the existing authorised Nitro shell. It prints service states and release paths, exact Git revisions when a working directory is a checkout, and OTA version metadata. Existing releases sometimes use directory names or receipts for source metadata instead of a Git working tree.
+Final release verification requires a current read-only snapshot of Nitro. The owner deferred this check while repository development continues. Run the following in the existing authorised Nitro shell. It prints service states and release paths, exact Git revisions when a working directory is a checkout, and OTA version metadata. Existing releases sometimes use directory names or receipts for source metadata instead of a Git working tree.
 
 ```bash
 (
@@ -34,6 +34,6 @@ PY
 
 Record version name/code and exact source commit for any separately staged candidate from its staging metadata. On a device with authorised ADB access, `adb shell dumpsys package ai.chernobog.companion | awk '/versionCode=|versionName=/{print; if (++count == 2) exit}'` reports installed version metadata without clearing data.
 
-Run the Phase II integration and gateway baseline from fresh, pinned Core and Village checkouts using the [existing staging procedure](../operation-unification-phase-2.md#stage-on-nitro). It builds both apps and uses separate loopback ports and databases. The baseline Android check on Nitro uses its provisioned JDK and SDK and runs `bash ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug` from `mobile/android-companion`. Treat that APK as a development build for an isolated device.
+Run the Phase II integration and gateway baseline from fresh, pinned Core and Village checkouts using the [existing staging procedure](../operation-unification-phase-2.md#stage-on-nitro). It builds both apps and uses separate loopback ports and databases. The Android check on Nitro uses a full JDK with javac and the provisioned SDK, and runs `bash ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug` from `mobile/android-companion`. Treat that APK as a development build for an isolated device.
 
 For Renaissance, assign the 3.2.0 version code only after confirming the maximum across live, installed, and staged releases. Build the candidate with the existing `build-nitro-release.sh` helper from its reviewed commit. Keep signing material on Nitro. Retain the APK hash, exact source commit, version, certificate digest comparison, and isolated OTA rehearsal results with the candidate. Production activation and OTA publication require separate owner approval.
