@@ -19,12 +19,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 
 @Composable
-internal fun CyberdeckPanel(state: ConversationState, navigate: (Int) -> Unit) {
-    val modules = listOf("Overseer" to 12, "Phone core" to 1, "Vault" to 2, "Character" to 4, "Quest Log" to 5,
-        "Inner Circle" to 6, "Workshop" to 7, "Trade Hall" to 8, "Reminders" to 11, "System" to 3)
+internal fun CyberdeckPanel(state: ConversationState, navigate: (Destination) -> Unit) {
+    val modules = listOf("Overseer" to Destination.Overseer, "Phone core" to Destination.PhoneCore, "Vault" to Destination.Vault, "Character" to Destination.Character, "Quest Log" to Destination.Quests,
+        "Inner Circle" to Destination.InnerCircle, "Workshop" to Destination.Workshop, "Trade Hall" to Destination.TradeHall, "Reminders" to Destination.Reminders, "System" to Destination.System)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TextButton(onClick = { navigate(0) }) { Text("Command centre") }
+        TextButton(onClick = { navigate(Destination.Home) }) { Text("Command centre") }
         Text("CYBERDECK / OPERATOR TERMINAL", color = ChernobogAmberBright, style = MaterialTheme.typography.titleLarge)
         Text(state.status, color = ChernobogMuted)
         Text("Rotate your device for side-rail navigation and split-screen communications.", style = MaterialTheme.typography.bodySmall)

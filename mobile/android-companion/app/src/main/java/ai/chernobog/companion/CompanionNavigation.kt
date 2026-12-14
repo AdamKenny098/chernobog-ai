@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,20 +26,57 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 
+internal enum class Destination {
+    Home, PhoneCore, Vault, System, Character, Quests, InnerCircle, Workshop, TradeHall,
+    Cyberdeck, Guidance, Reminders, Overseer, Village, Diagnostics, Cookbook, VillageConversation,
+    OwnerMemory, CharacterBrowser, Modules,
+}
+
+private data class PrimaryDestination(val destination: Destination, val title: String, val icon: RenaissanceIcon)
+
+private val primaryDestinations = listOf(
+    PrimaryDestination(Destination.Home, "Home", RenaissanceIcon.Home),
+    PrimaryDestination(Destination.Overseer, "Overseer", RenaissanceIcon.Overseer),
+    PrimaryDestination(Destination.Modules, "Modules", RenaissanceIcon.Modules),
+    PrimaryDestination(Destination.System, "System", RenaissanceIcon.System),
+)
+
 @Composable
 fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerViewModel, companion: @Composable () -> Unit) {
-    var selected by rememberSaveable { mutableStateOf(0) }
+    var history by rememberSaveable { mutableStateOf(arrayListOf(Destination.Home.name)) }
+    val selected = Destination.valueOf(history.last())
+    val stateHolder = rememberSaveableStateHolder()
     val state by model.state.collectAsState()
     val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    val navigate: (Int) -> Unit = { destination ->
-        if (destination != selected) { model.stopAudio(); overseer.stop() }
-        selected = destination
+    fun leaveScreen() {
+        model.stopAudio()
+        overseer.stop()
     }
-    androidx.activity.compose.BackHandler(enabled = selected != 0) { navigate(0) }
-    val titles = listOf("Home", "Overseer", "Vault", "System")
-    val symbols = listOf("⌂", "◉", "◇", "⚙")
-    val primary = if (selected == 12) 1 else if (selected > 3) 0 else selected
+    fun back() {
+        if (history.size > 1) {
+            leaveScreen()
+            history = ArrayList(history.dropLast(1))
+        }
+    }
+    val navigate: (Destination) -> Unit = { destination ->
+        if (destination != selected) {
+            leaveScreen()
+            val oldPosition = history.indexOf(destination.name)
+            history = if (oldPosition >= 0) ArrayList(history.take(oldPosition + 1))
+            else ArrayList(history + destination.name)
+        }
+    }
+    fun openPrimary(destination: Destination) {
+        if (destination == selected) return
+        leaveScreen()
+        history = if (destination == Destination.Home) arrayListOf(destination.name)
+        else arrayListOf(Destination.Home.name, destination.name)
+    }
+    androidx.activity.compose.BackHandler(enabled = history.size > 1, onBack = ::back)
+    val primary = history.asReversed().map { Destination.valueOf(it) }.first {
+        it == Destination.Home || primaryDestinations.any { primary -> primary.destination == it }
+    }
     Scaffold(
         topBar = {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp),
@@ -51,10 +89,14 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
         },
         containerColor = ChernobogBackground,
         bottomBar = {
-            if (!landscape) NavigationBar(containerColor = ChernobogPanel) {
-                titles.forEachIndexed { index, title ->
-                    NavigationBarItem(selected = primary == index, onClick = { navigate(if (index == 1) 12 else index) },
-                        icon = { Text(symbols[index]) }, label = { Text(title) })
+            if (!landscape) NavigationBar(containerColor = ChernobogCharcoal) {
+                primaryDestinations.forEach { item ->
+                    NavigationBarItem(
+                        selected = primary == item.destination,
+                        onClick = { openPrimary(item.destination) },
+                        icon = { RenaissanceGlyph(item.icon) },
+                        label = { Text(item.title) },
+                    )
                 }
             }
         },
@@ -63,38 +105,42 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
             if (landscape) {
                 Surface(color = ChernobogPanel, modifier = Modifier.width(104.dp).fillMaxHeight()) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(4.dp)) {
-                        titles.forEachIndexed { index, title ->
-                            if (primary == index) Button(onClick = { navigate(if (index == 1) 12 else index) }, modifier = Modifier.fillMaxWidth(),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text(title) }
-                            else TextButton(onClick = { navigate(if (index == 1) 12 else index) }, modifier = Modifier.fillMaxWidth(),
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) { Text(title) }
+                        primaryDestinations.forEach { item ->
+                            FilterChip(
+                                selected = primary == item.destination,
+                                onClick = { openPrimary(item.destination) },
+                                label = { Text(item.title) },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            )
                         }
                     }
                 }
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                when (selected) {
-                    0 -> CommandCentre(state, navigate)
-                    1 -> if (landscape) CyberdeckConversation(model, state) { navigate(3) }
-                         else ConversationPanel(model, state) { navigate(3) }
-                    2 -> UnifiedPanel("vault", "Vault", { navigate(0) }, { navigate(17) })
-                    3 -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion)
-                    4 -> UnifiedPanel("progression", "Character progression", { navigate(0) }, { navigate(18) })
-                    18 -> LifeModule("Character", "View your existing character, progression, attributes and skills.", listOf("Character sheet" to "character-name", "Class and skills" to "life-class", "Attributes" to "life-attributes", "Achievements" to "life-achievements")) { navigate(0) }
-                    5 -> UnifiedPanel("progression", "Quest log", { navigate(0) })
-                    6 -> LifeModule("Inner Circle", "Manage your commitments and shared goals. No inferred affection scores or automated messages.", listOf("Social Codex" to "life-social", "Companion / Theo" to "life-companion")) { navigate(0) }
-                    7 -> UnifiedPanel("tracker", "Project tracker", { navigate(0) })
-                    8 -> UnifiedPanel("trade", "Trade Hall", { navigate(0) })
-                    9 -> CyberdeckPanel(state, navigate)
-                    10 -> LifeModule("Overseer guidance", "Ask the Village Overseer about your current quests and progression.", listOf("Open quest guidance" to "life-overseer")) { navigate(0) }
-                    11 -> ReminderControlPanel { navigate(0) }
-                    12 -> UnifiedPanel("overseer", "Overseer", { navigate(0) }, { navigate(16) })
-                    13 -> UnifiedPanel("village", "Village", { navigate(0) })
-                    14 -> UnifiedPanel("diagnostics", "Host diagnostics", { navigate(0) })
-                    15 -> UnifiedPanel("cookbook", "Cookbook", { navigate(0) })
-                    16 -> VillageOverseerPanel(overseer, landscape, { navigate(1) }, { navigate(10) })
-                    17 -> MemoryPanel()
-                    else -> CommandCentre(state, navigate)
+                stateHolder.SaveableStateProvider(selected.name) {
+                    when (selected) {
+                    Destination.Home -> CommandCentre(state, navigate)
+                    Destination.PhoneCore -> if (landscape) CyberdeckConversation(model, state) { navigate(Destination.System) }
+                         else ConversationPanel(model, state) { navigate(Destination.System) }
+                    Destination.Vault -> UnifiedPanel("vault", "Vault", { back() }, { navigate(Destination.OwnerMemory) })
+                    Destination.System -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion)
+                    Destination.Character -> UnifiedPanel("progression", "Character progression", { back() }, { navigate(Destination.CharacterBrowser) })
+                    Destination.CharacterBrowser -> LifeModule("Character", "View your existing character, progression, attributes and skills.", listOf("Character sheet" to "character-name", "Class and skills" to "life-class", "Attributes" to "life-attributes", "Achievements" to "life-achievements")) { back() }
+                    Destination.Quests -> UnifiedPanel("progression", "Quest log", { back() })
+                    Destination.InnerCircle -> LifeModule("Inner Circle", "Manage your commitments and shared goals. No inferred affection scores or automated messages.", listOf("Social Codex" to "life-social", "Companion / Theo" to "life-companion")) { back() }
+                    Destination.Workshop -> UnifiedPanel("tracker", "Project tracker", { back() })
+                    Destination.TradeHall -> UnifiedPanel("trade", "Trade Hall", { back() })
+                    Destination.Cyberdeck -> CyberdeckPanel(state, navigate)
+                    Destination.Guidance -> LifeModule("Overseer guidance", "Ask the Village Overseer about your current quests and progression.", listOf("Open quest guidance" to "life-overseer")) { back() }
+                    Destination.Reminders -> ReminderControlPanel { back() }
+                    Destination.Overseer -> UnifiedPanel("overseer", "Overseer", { back() }, { navigate(Destination.VillageConversation) })
+                    Destination.Village -> UnifiedPanel("village", "Village", { back() })
+                    Destination.Diagnostics -> UnifiedPanel("diagnostics", "Host diagnostics", { back() })
+                    Destination.Cookbook -> UnifiedPanel("cookbook", "Cookbook", { back() })
+                    Destination.VillageConversation -> VillageOverseerPanel(overseer, landscape, { navigate(Destination.PhoneCore) }, { navigate(Destination.Guidance) })
+                    Destination.OwnerMemory -> MemoryPanel()
+                    Destination.Modules -> ModuleDirectory(navigate)
+                    }
                 }
             }
         }

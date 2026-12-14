@@ -15,7 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun CommandCentre(state: ConversationState, navigate: (Int) -> Unit) {
+internal fun CommandCentre(state: ConversationState, navigate: (Destination) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("OPERATOR / 01", color = ChernobogMuted, style = MaterialTheme.typography.labelMedium)
@@ -26,26 +26,26 @@ internal fun CommandCentre(state: ConversationState, navigate: (Int) -> Unit) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("THE OVERSEER", color = ChernobogAmberBright, style = MaterialTheme.typography.labelLarge)
                 Text("Paired connection", style = MaterialTheme.typography.titleMedium)
-                Button(onClick = { navigate(12) }, modifier = Modifier.fillMaxWidth()) { Text("Open communication") }
+                Button(onClick = { navigate(Destination.Overseer) }, modifier = Modifier.fillMaxWidth()) { Text("Open communication") }
             }
         }
-        ModuleTile("Phone core", "Existing conversation & continuous voice", Modifier.fillMaxWidth()) { navigate(1) }
-        ModuleTile("Overseer guidance", "Village quest guidance", Modifier.fillMaxWidth()) { navigate(10) }
+        ModuleTile("Phone core", "Existing conversation & continuous voice", Modifier.fillMaxWidth()) { navigate(Destination.PhoneCore) }
+        ModuleTile("Overseer guidance", "Village quest guidance", Modifier.fillMaxWidth()) { navigate(Destination.Guidance) }
         Text("ACTIVE MODULES", color = ChernobogMuted, style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ModuleTile("Vault", "Memory & knowledge", Modifier.weight(1f)) { navigate(2) }
-            ModuleTile("System", "Connection & device", Modifier.weight(1f)) { navigate(3) }
+            ModuleTile("Vault", "Memory & knowledge", Modifier.weight(1f)) { navigate(Destination.Vault) }
+            ModuleTile("System", "Connection & device", Modifier.weight(1f)) { navigate(Destination.System) }
         }
-        ModuleTile("Village", "Agents and service status", Modifier.fillMaxWidth()) { navigate(13) }
-        ModuleTile("Host diagnostics", "Nitro resources and service health", Modifier.fillMaxWidth()) { navigate(14) }
-        ModuleTile("Cookbook", "Personal recipes", Modifier.fillMaxWidth()) { navigate(15) }
-        ModuleTile("Character", "Attributes, skills & progression", Modifier.fillMaxWidth()) { navigate(4) }
-        ModuleTile("Quest Log", "Objectives & habits", Modifier.fillMaxWidth()) { navigate(5) }
-        ModuleTile("Inner Circle", "Relationships & commitments", Modifier.fillMaxWidth()) { navigate(6) }
-        ModuleTile("Workshop", "Shared projects & tasks", Modifier.fillMaxWidth()) { navigate(7) }
-        ModuleTile("Trade Hall", "Virtual capital & agent monitoring", Modifier.fillMaxWidth()) { navigate(8) }
-        ModuleTile("Reminders", "Server-authorised notifications", Modifier.fillMaxWidth()) { navigate(11) }
-        ModuleTile("Cyberdeck", "Landscape operator terminal", Modifier.fillMaxWidth()) { navigate(9) }
+        ModuleTile("Village", "Agents and service status", Modifier.fillMaxWidth()) { navigate(Destination.Village) }
+        ModuleTile("Host diagnostics", "Nitro resources and service health", Modifier.fillMaxWidth()) { navigate(Destination.Diagnostics) }
+        ModuleTile("Cookbook", "Personal recipes", Modifier.fillMaxWidth()) { navigate(Destination.Cookbook) }
+        ModuleTile("Character", "Attributes, skills & progression", Modifier.fillMaxWidth()) { navigate(Destination.Character) }
+        ModuleTile("Quest Log", "Objectives & habits", Modifier.fillMaxWidth()) { navigate(Destination.Quests) }
+        ModuleTile("Inner Circle", "Relationships & commitments", Modifier.fillMaxWidth()) { navigate(Destination.InnerCircle) }
+        ModuleTile("Workshop", "Shared projects & tasks", Modifier.fillMaxWidth()) { navigate(Destination.Workshop) }
+        ModuleTile("Trade Hall", "Virtual capital & agent monitoring", Modifier.fillMaxWidth()) { navigate(Destination.TradeHall) }
+        ModuleTile("Reminders", "Server-authorised notifications", Modifier.fillMaxWidth()) { navigate(Destination.Reminders) }
+        ModuleTile("Cyberdeck", "Landscape operator terminal", Modifier.fillMaxWidth()) { navigate(Destination.Cyberdeck) }
         HorizontalDivider(color = ChernobogBorder)
         Text("CHERNOBOG OS / " + BuildConfig.VERSION_NAME, color = ChernobogMuted, style = MaterialTheme.typography.labelSmall)
     }
