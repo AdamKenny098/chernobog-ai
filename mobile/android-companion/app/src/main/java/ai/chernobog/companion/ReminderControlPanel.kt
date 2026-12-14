@@ -64,12 +64,11 @@ internal fun ReminderControlPanel(back: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = back) { Text("Back to command centre") }
-        Text("Reminders", style = MaterialTheme.typography.headlineMedium)
-        Text("Server-authorised reminders", color = ChernobogAmberBright)
-        Text("Device pairing: " + if (enrolled) "Configured" else "Not configured")
-        Text("Local notification gate: " + if (allowed) "Open" else "Blocked / not checked")
-        Text("Periodic work: " + schedule)
-        Text("Immediate work: " + immediate)
+        RenaissanceHeading("Reminders", "Server-authorised delivery")
+        RenaissanceRow("Device pairing", trailing = if (enrolled) "Configured" else "Not configured")
+        RenaissanceRow("Notification permission", trailing = if (allowed) "Open" else "Blocked / not checked")
+        RenaissanceRow("Periodic delivery", schedule)
+        RenaissanceRow("Requested delivery check", immediate)
         Text("Existing reminders are pulled by WorkManager approximately every 15 minutes or later. Do Not Disturb, Android permission and server approval remain mandatory. No background microphone or new message generation is enabled.", color = ChernobogMuted)
         Button(enabled = !busy && enrolled && allowed, onClick = { scope.launch { refresh(true) } },
             modifier = Modifier.fillMaxWidth()) { Text("Request reminder check") }

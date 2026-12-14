@@ -33,7 +33,7 @@ internal fun OverseerScreen(openPhone: () -> Unit, openVillage: () -> Unit, open
             try {
                 val input = if (message == null) JSONObject().put("operation", "nitroDiagnostics")
                 else JSONObject().put("message", message)
-                val response = api.post("overseer", input).text("reply") ?: error("Overseer returned no reply.")
+                val response = api.post("overseer", input).text("reply") ?: kotlin.error("Overseer returned no reply.")
                 val turn = if (message == null) emptyList() else listOf(OverseerMessage(true, message))
                 messages = (messages + turn + OverseerMessage(false, response)).takeLast(100)
                 if (message != null) draft = ""

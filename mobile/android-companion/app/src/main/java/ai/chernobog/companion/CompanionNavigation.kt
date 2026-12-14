@@ -119,27 +119,27 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 stateHolder.SaveableStateProvider(selected.name) {
                     when (selected) {
-                    Destination.Home -> CommandCentre(navigate)
-                    Destination.PhoneCore -> if (landscape) CyberdeckConversation(model, state) { navigate(Destination.System) }
-                         else ConversationPanel(model, state) { navigate(Destination.System) }
-                    Destination.Vault -> VaultScreen { navigate(Destination.OwnerMemory) }
-                    Destination.System -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion)
-                    Destination.Character -> UnifiedPanel("progression", "Character progression", { back() }, { navigate(Destination.CharacterBrowser) })
-                    Destination.CharacterBrowser -> LifeModule("Character", "View your existing character, progression, attributes and skills.", listOf("Character sheet" to "character-name", "Class and skills" to "life-class", "Attributes" to "life-attributes", "Achievements" to "life-achievements")) { back() }
-                    Destination.Quests -> UnifiedPanel("progression", "Quest log", { back() })
-                    Destination.InnerCircle -> LifeModule("Inner Circle", "Manage your commitments and shared goals. No inferred affection scores or automated messages.", listOf("Social Codex" to "life-social", "Companion / Theo" to "life-companion")) { back() }
-                    Destination.Workshop -> UnifiedPanel("tracker", "Project tracker", { back() })
-                    Destination.TradeHall -> UnifiedPanel("trade", "Trade Hall", { back() })
-                    Destination.Cyberdeck -> CyberdeckPanel(state, navigate)
-                    Destination.Guidance -> LifeModule("Overseer guidance", "Ask the Village Overseer about your current quests and progression.", listOf("Open quest guidance" to "life-overseer")) { back() }
-                    Destination.Reminders -> ReminderControlPanel { back() }
-                    Destination.Overseer -> OverseerScreen({ navigate(Destination.PhoneCore) }, { navigate(Destination.VillageConversation) }, { navigate(Destination.Guidance) })
-                    Destination.Village -> UnifiedPanel("village", "Village", { back() })
-                    Destination.Diagnostics -> UnifiedPanel("diagnostics", "Host diagnostics", { back() })
-                    Destination.Cookbook -> UnifiedPanel("cookbook", "Cookbook", { back() })
-                    Destination.VillageConversation -> VillageOverseerPanel(overseer, landscape, { navigate(Destination.PhoneCore) }, { navigate(Destination.Guidance) })
-                    Destination.OwnerMemory -> MemoryPanel()
-                    Destination.Modules -> ModuleDirectory(navigate)
+                        Destination.Home -> CommandCentre(navigate)
+                        Destination.PhoneCore -> if (landscape) CyberdeckConversation(model, state) { navigate(Destination.System) }
+                             else ConversationPanel(model, state) { navigate(Destination.System) }
+                        Destination.Vault -> VaultScreen { navigate(Destination.OwnerMemory) }
+                        Destination.System -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion)
+                        Destination.Character -> CharacterScreen { navigate(Destination.CharacterBrowser) }
+                        Destination.CharacterBrowser -> LifeModule("Character", "View your existing character, progression, attributes and skills.", listOf("Character sheet" to "character-name", "Class and skills" to "life-class", "Attributes" to "life-attributes", "Achievements" to "life-achievements")) { back() }
+                        Destination.Quests -> QuestScreen()
+                        Destination.InnerCircle -> InnerCircleScreen { back() }
+                        Destination.Workshop -> RenaissanceWorkshop { navigate(Destination.Vault) }
+                        Destination.TradeHall -> RenaissanceTradeHall()
+                        Destination.Cyberdeck -> CyberdeckPanel(state, navigate)
+                        Destination.Guidance -> LifeModule("Overseer guidance", "Ask the Village Overseer about your current quests and progression.", listOf("Open quest guidance" to "life-overseer")) { back() }
+                        Destination.Reminders -> ReminderControlPanel { back() }
+                        Destination.Overseer -> OverseerScreen({ navigate(Destination.PhoneCore) }, { navigate(Destination.VillageConversation) }, { navigate(Destination.Guidance) })
+                        Destination.Village -> RenaissanceVillage()
+                        Destination.Diagnostics -> DiagnosticsScreen { navigate(Destination.Overseer) }
+                        Destination.Cookbook -> CookbookScreen()
+                        Destination.VillageConversation -> VillageOverseerPanel(overseer, landscape, { navigate(Destination.PhoneCore) }, { navigate(Destination.Guidance) })
+                        Destination.OwnerMemory -> MemoryPanel()
+                        Destination.Modules -> ModuleDirectory(navigate)
                     }
                 }
             }

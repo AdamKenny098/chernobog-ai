@@ -1,0 +1,168 @@
+package ai.chernobog.companion
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.json.JSONObject
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Currency
+import java.util.Locale
+
+@Composable
+internal fun DataScreen(
+    title: String,
+    path: String,
+    subtitle: String? = null,
+    draw: LazyListScope.(JSONObject) -> Unit,
+) {
+    val api = rememberFeatureRequests()
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
+            RenaissanceHeading(title, subtitle)
+        }
+        FeatureContent({ api.get(path) }) { snapshot, refresh ->
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item {
+                    TextButton(onClick = refresh, modifier = Modifier.heightIn(min = 48.dp)) { Text("Refresh") }
+                }
+                draw(snapshot)
+            }
+        }
+    }
+}
+
+private data class ProjectView(
+    val id: String, val name: String, val version: String?, val objective: String?,
+    val vault: String?, val tasks: List<Pair<String, String?>>,
+)
+
+private fun projects(snapshot: JSONObject) = snapshot.rows("projects").mapNotNull { item ->
+    val id = item.text("id") ?: return@mapNotNull null
+    ProjectView(
+        id, item.text("name") ?: item.text("title") ?: id, item.text("version"), item.text("objective"),
+        item.optJSONObject("vaultLink").text("state"),
+        item.rows("cards").mapNotNull { card ->
+            card.text("title")?.let { it to (card.text("details") ?: card.text("lane")) }
+        },
+    )
+}
+
+@Composable
+internal fun RenaissanceWorkshop(openVault: () -> Unit) {
+    var projectId by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = projectId != null) { projectId = null }
+    DataScreen("Workshop", "tracker", "Project Tracker") { snapshot ->
+        val projects = projects(snapshot)
+        val project = projects.firstOrNull { it.id == projectId }
+        if (project == null) {
+            if (projects.isEmpty()) item { RenaissanceFeedback("No projects", "The shared board has no project entries.") }
+            items(projects, key = { it.id }) {
+                RenaissanceRow(it.name, it.objective, it.version, onOpen = { projectId = it.id })
+            }
+        } else {
+            item {
+                RenaissanceHeading(project.name, project.version)
+                project.objective?.let { Text(it) }
+                project.vault?.let { Text("Vault link · $it", color = ChernobogMuted) }
+                TextButton(onClick = openVault) { Text("Open Vault") }
+                TextButton(onClick = { projectId = null }) { Text("All projects") }
+            }
+            if (project.tasks.isNotEmpty()) item { Text("Work cards", style = MaterialTheme.typography.titleLarge) }
+            items(project.tasks) { RenaissanceRow(it.first, it.second) }
+        }
+    }
+}
+
+private data class TraderView(val id: String, val name: String, val strategy: String?, val state: String?)
+
+private fun euros(amount: Double?): String = amount?.let {
+    NumberFormat.getCurrencyInstance(Locale.getDefault()).apply { currency = Currency.getInstance("EUR") }.format(it)
+} ?: "Unavailable"
+
+@Composable
+internal fun RenaissanceTradeHall() {
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = selected != null) { selected = null }
+    DataScreen("Trade Hall", "trade", "Paper trading · virtual capital") { snapshot ->
+        val traders = snapshot.rows("traders").mapNotNull { row ->
+            row.text("id")?.let { TraderView(it, row.text("name") ?: it, row.text("strategy"), row.text("state")) }
+        }
+        val trader = traders.firstOrNull { it.id == selected }
+        if (trader != null) {
+            item {
+                RenaissanceHeading(trader.name, trader.strategy)
+                RenaissanceRow("Trader state", trader.state ?: "Unknown")
+                RenaissanceFeedback("Performance history unavailable", "The paired gateway provides trader identity, strategy and state.")
+                TextButton(onClick = { selected = null }) { Text("All traders") }
+            }
+        } else {
+            item {
+                Text(euros(snapshot.number("nav")), style = MaterialTheme.typography.displaySmall)
+                Text("Trader net asset value", color = ChernobogMuted)
+                RenaissanceRow("Recruitment reserve", euros(snapshot.number("reserve")))
+                val state = when {
+                    snapshot.optBoolean("paused") -> "Paused"
+                    snapshot.optBoolean("ready") -> "Active"
+                    else -> "Unavailable"
+                }
+                val time = snapshot.number("observed")?.toLong()?.let { seconds ->
+                    runCatching { DateTimeFormatter.ofPattern("d MMM HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochSecond(seconds)) }.getOrNull()
+                }
+                RenaissanceRow("Trading state", time?.let { "Observed $it" }, state)
+                snapshot.number("population")?.let { Text("${it.toInt()} traders", style = MaterialTheme.typography.titleMedium) }
+            }
+            items(traders, key = { it.id }) { row ->
+                RenaissanceRow(row.name, row.strategy, row.state, onOpen = { selected = row.id })
+            }
+        }
+    }
+}
+
+private data class VillageAgent(val name: String, val role: String?, val district: String?, val state: String?)
+
+@Composable
+internal fun RenaissanceVillage() {
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = selected != null) { selected = null }
+    DataScreen("Village", "village", "Districts and agents") { snapshot ->
+        val native = snapshot.optJSONObject("registry").rows("agents").mapNotNull { row ->
+            val manifest = row.optJSONObject("manifest")
+            manifest.text("name")?.let {
+                VillageAgent(it, manifest.text("role"), manifest.text("building"),
+                    row.optJSONObject("state").text("status") ?: row.text("status"))
+            }
+        }
+        val external = snapshot.optJSONObject("externalRegistry").rows("agents").mapNotNull { row ->
+            row.text("name")?.let { VillageAgent(it, row.text("role"), row.text("building"), row.text("lifecycle")) }
+        }
+        val agents = native + external
+        val agent = agents.firstOrNull { it.name == selected }
+        if (agent != null) item {
+            RenaissanceHeading(agent.name, agent.role)
+            RenaissanceRow("District", agent.district ?: "Assignment unavailable")
+            RenaissanceRow("Agent state", agent.state ?: "Unknown")
+            TextButton(onClick = { selected = null }) { Text("District overview") }
+        }
+        else {
+            if (agents.isEmpty()) item { RenaissanceFeedback("No agents listed", "Refresh to check the registry again.") }
+            agents.groupBy { it.district ?: "District unavailable" }.forEach { (district, members) ->
+                item { Text(district, style = MaterialTheme.typography.titleLarge, color = ChernobogAmberBright) }
+                items(members) { RenaissanceRow(it.name, it.role, it.state, onOpen = { selected = it.name }) }
+            }
+        }
+    }
+}

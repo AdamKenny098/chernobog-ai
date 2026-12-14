@@ -8,32 +8,32 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 
 @Composable
-internal fun ProgressionControls(progress: JSONObject, busy: Boolean, submit: (JSONObject) -> Unit) {
+internal fun ClassControls(progress: JSONObject, busy: Boolean, submit: (JSONObject) -> Unit) {
     var classChoice by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var deleteVitality by remember { mutableStateOf(false) }
-    Text("Level " + progress.optInt("level"), style = MaterialTheme.typography.titleLarge)
-    Text("${progress.optInt("totalXp")} total XP  ·  ${progress.optInt("levelXp")} / ${progress.optInt("nextLevelXp")} XP to next level")
-    Text("Class: " + progress.optString("className", "Unclassed"))
-    Text("Available skill points: " + progress.optInt("availableSkillPoints"))
-    Text("Quests", style = MaterialTheme.typography.titleMedium)
-    ProgressionRows(progress, "quests") { quest ->
-        val done = quest.optBoolean("completed")
-        Text(quest.optString("title", quest.optString("name", quest.optString("id"))))
-        Text(quest.optInt("xp").toString() + " XP", color = ChernobogMuted)
-        if (!done) TextButton(enabled = !busy, onClick = {
-            submit(JSONObject().put("action", "completeQuest").put("id", quest.getString("id")))
-        }) { Text("Mark complete") }
-        else Text("Completed")
-    }
     Text("Class and skills", style = MaterialTheme.typography.titleMedium)
-    val selectedClass = progress.optString("className")
+    val selectedClass = progress.text("className")
+    val unlocked = progress.optJSONArray("skills")
+    val unlockedIds = if (unlocked == null) emptySet() else
+        (0 until unlocked.length()).map { unlocked.optString(it) }.toSet()
+    val availableIds = progress.rows("availableSkills").mapNotNull { it.text("id") }.toSet()
     ProgressionRows(progress, "classes") { candidate ->
         val name = candidate.getString("name")
         if (progress.optBoolean("classSelectionAvailable")) {
             TextButton(enabled = !busy, onClick = { classChoice = candidate.getString("id") to name }) { Text("Choose " + name) }
         } else if (selectedClass == name) {
             Text(name)
-            ProgressionRows(candidate, "skills") { skill -> Text(skill.optString("name", skill.optString("id"))) }
+            ProgressionRows(candidate, "skills") { skill ->
+                val id = skill.text("id")
+                RenaissanceRow(
+                    skill.text("name") ?: "Skill",
+                    skill.text("description"),
+                    when {
+                        id != null && id in unlockedIds -> "Unlocked"
+                        id != null && id in availableIds -> "Available"
+                        else -> "Locked"
+                    },
+                )
+            }
         }
     }
     ProgressionRows(progress, "availableSkills") { skill ->
@@ -52,6 +52,10 @@ internal fun ProgressionControls(progress: JSONObject, busy: Boolean, submit: (J
             dismissButton = { TextButton(onClick = { classChoice = null }) { Text("Cancel") } })
     }
 
+}
+
+@Composable
+internal fun CalibrationControls(progress: JSONObject, busy: Boolean, submit: (JSONObject) -> Unit) {
     Text("Attribute calibration", style = MaterialTheme.typography.titleMedium)
     val keys = listOf("strength", "perception", "endurance", "charisma", "intelligence", "agility", "luck")
     val scores = remember(progress) {
@@ -70,6 +74,11 @@ internal fun ProgressionControls(progress: JSONObject, busy: Boolean, submit: (J
         submit(JSONObject().put("action", "calibrate").put("scores", values))
     }) { Text("Save calibration") }
 
+}
+
+@Composable
+internal fun VitalityControls(progress: JSONObject, busy: Boolean, submit: (JSONObject) -> Unit) {
+    var deleteVitality by remember { mutableStateOf(false) }
     Text("Vitality · " + progress.optString("today"), style = MaterialTheme.typography.titleMedium)
     val logged = progress.optJSONObject("vitality")
     val values = remember(progress) { mutableStateMapOf(
@@ -104,4 +113,21 @@ private fun ProgressionRows(value: JSONObject, key: String, row: @Composable (JS
     for (index in 0 until items.length()) {
         items.optJSONObject(index)?.let { row(it) }
     }
+}
+
+@Composable
+internal fun ProgressionControls(progress: JSONObject, busy: Boolean, submit: (JSONObject) -> Unit) {
+    Text("Level " + progress.optInt("level"))
+    ProgressionRows(progress, "quests") { quest ->
+        Text(quest.optString("title", quest.optString("id")))
+        if (!quest.optBoolean("completed")) {
+            TextButton(
+                enabled = !busy,
+                onClick = { submit(JSONObject().put("action", "completeQuest").put("id", quest.getString("id"))) },
+            ) { Text("Mark complete") }
+        }
+    }
+    ClassControls(progress, busy, submit)
+    CalibrationControls(progress, busy, submit)
+    VitalityControls(progress, busy, submit)
 }
