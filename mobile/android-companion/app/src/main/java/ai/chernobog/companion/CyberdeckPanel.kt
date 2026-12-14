@@ -20,29 +20,57 @@ import androidx.core.content.ContextCompat
 
 @Composable
 internal fun CyberdeckPanel(state: ConversationState, navigate: (Destination) -> Unit) {
-    val modules = listOf("Overseer" to Destination.Overseer, "Phone core" to Destination.PhoneCore, "Vault" to Destination.Vault, "Character" to Destination.Character, "Quest Log" to Destination.Quests,
-        "Inner Circle" to Destination.InnerCircle, "Workshop" to Destination.Workshop, "Trade Hall" to Destination.TradeHall, "Reminders" to Destination.Reminders, "System" to Destination.System)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TextButton(onClick = { navigate(Destination.Home) }) { Text("Command centre") }
-        Text("CYBERDECK / OPERATOR TERMINAL", color = ChernobogAmberBright, style = MaterialTheme.typography.titleLarge)
-        Text(state.status, color = ChernobogMuted)
-        Text("Rotate your device for side-rail navigation and split-screen communications.", style = MaterialTheme.typography.bodySmall)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columns = if (maxWidth >= 600.dp) 3 else 2
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                modules.chunked(columns).forEach { group ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        group.forEach { (label, destination) ->
-                            OutlinedButton(onClick = { navigate(destination) }, modifier = Modifier.weight(1f)) { Text(label) }
-                        }
-                        repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
-                    }
+    val api = rememberFeatureRequests()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 520.dp
+        if (wide) {
+            Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                    RenaissanceHeading("Cyberdeck", "Nitro host")
+                    CyberdeckMetrics(api, navigate)
+                }
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                    CyberdeckActions(state, navigate)
                 }
             }
+        } else {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                RenaissanceHeading("Cyberdeck")
+                CyberdeckActions(state, navigate)
+                CyberdeckMetrics(api, navigate)
+            }
         }
-        Text("CHERNOBOG OS / " + BuildConfig.VERSION_NAME, color = ChernobogMuted)
     }
+}
+
+@Composable
+private fun CyberdeckActions(state: ConversationState, navigate: (Destination) -> Unit) {
+    RenaissanceHeading("Communications", state.status)
+    Button(
+        onClick = { navigate(Destination.Overseer) },
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp),
+    ) { Text("Open Overseer") }
+    RenaissanceRow("Phone Core", "Continuous voice", onOpen = { navigate(Destination.PhoneCore) })
+    RenaissanceRow("Quest Log", "Current objectives", onOpen = { navigate(Destination.Quests) })
+    RenaissanceRow("Module directory", onOpen = { navigate(Destination.Modules) })
+}
+
+@Composable
+private fun CyberdeckMetrics(api: FeatureRequests, navigate: (Destination) -> Unit) {
+    FeatureContent({ api.get("diagnostics") }) { sample, _ ->
+        val host = sample.optJSONObject("host")
+        val cpu = host.number("cpuPercent")
+        RenaissanceProgress(
+            cpu?.let { "CPU · ${it.toInt()}%" } ?: "CPU · Unknown",
+            cpu?.toFloat()?.div(100),
+        )
+        host.number("uptimeSeconds")?.let { RenaissanceRow("Uptime", "${(it / 3600).toInt()} hours") }
+        sample.text("capturedAt")?.let { Text("Observed $it", color = ChernobogMuted, style = MaterialTheme.typography.bodySmall) }
+    }
+    RenaissanceRow("Host Diagnostics", onOpen = { navigate(Destination.Diagnostics) })
 }
 
 @Composable
