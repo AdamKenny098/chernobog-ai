@@ -62,6 +62,15 @@ Fill in the reviewed Core SHA before proceeding. The command uses three loopback
 )
 ```
 
+## Checks completed
+
+- Core: two clean production builds at the standard worker configuration succeeded. The build did not create or touch the configured runtime-state sentinel. The independent startup test exercised the same legacy SQLite database from five Node processes and verified the migrated column, preserved row, mobile schema and database integrity.
+- Core: 15 targeted tests passed across the gateway, identity, port ownership, backup receipts, Phone relay, existing pairing and phone regressions.
+- Village: 43 tests passed and the production build succeeded. Browser guidance resolves the same persisted owner record as the gateway.
+- Paired isolated HTTP smoke passed through a separate authority process, including default character state, quest completion and duplicate rejection, Cookbook CRUD, diagnostics and the Overseer host status action.
+- Nitro: Android unit tests and release assembly passed. APK metadata confirmed 3.1.0-rc.2, code 13. Disposable signing, isolated OTA publication, stale-manifest rejection and rollback all passed. The rehearsal rechecked that the production manifest hash matched before and after.
+- Shell syntax checks passed for the deployment helpers. Production root activation, real bearer compatibility, the full module parity suite and physical Android testing were skipped pending their respective prerequisites.
+
 ## Owner-approved production gates
 
 First identify the S20 FE's currently paired HTTPS origin and preserve its enrollment and token. If this origin is Phone, stage its revised relay separately and preserve its legacy voice and owner-memory configuration. Set `CHERNOBOG_UNIFICATION_CORE_ORIGIN` to the verified loopback Core and share the same `CHERNOBOG_UNIFICATION_OVERSEER_ORIGIN` with Core using Nitro's private environment. If another component terminates the paired origin, build the equivalent fixed routing at that existing entry point and verify it before deployment. Keep the existing pairing origin address and Android credential.
