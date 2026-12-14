@@ -24,12 +24,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 
-internal enum class Destination {
-    Home, PhoneCore, Vault, System, Character, Quests, InnerCircle, Workshop, TradeHall,
-    Cyberdeck, Guidance, Reminders, Overseer, Village, Diagnostics, Cookbook, VillageConversation,
-    OwnerMemory, CharacterBrowser, Modules,
-}
-
 private data class PrimaryDestination(val destination: Destination, val title: String, val icon: RenaissanceIcon)
 
 private val primaryDestinations = listOf(
@@ -60,16 +54,13 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
     val navigate: (Destination) -> Unit = { destination ->
         if (destination != selected) {
             leaveScreen()
-            val oldPosition = history.indexOf(destination.name)
-            history = if (oldPosition >= 0) ArrayList(history.take(oldPosition + 1))
-            else ArrayList(history + destination.name)
+            history = openDestination(history, destination)
         }
     }
     fun openPrimary(destination: Destination) {
         if (destination == selected) return
         leaveScreen()
-        history = if (destination == Destination.Home) arrayListOf(destination.name)
-        else arrayListOf(Destination.Home.name, destination.name)
+        history = primaryHistory(destination)
     }
     androidx.activity.compose.BackHandler(enabled = history.size > 1, onBack = ::back)
     val primary = history.asReversed().map { Destination.valueOf(it) }.first {
@@ -152,6 +143,10 @@ private fun ConversationPanel(model: ConversationViewModel, state: ConversationS
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) { if (requestContinuous) model.startVoice() else model.startRecording() } else model.permissionDenied()
     }
+    if (state.voiceMode) {
+        PhoneVoiceSession(model, state)
+        return
+    }
     val scroll = rememberLazyListState()
     LaunchedEffect(state.turns.size, state.partialReply) { val count = state.turns.size + if (state.partialReply.isNotEmpty()) 1 else 0; if (count > 0) scroll.scrollToItem(count - 1) }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -162,25 +157,12 @@ private fun ConversationPanel(model: ConversationViewModel, state: ConversationS
             }
             TextButton(onClick = model::newConversation, enabled = !state.busy && !state.recording) { Text("New") }
         }
-        if (state.voiceMode) {
-            Surface(color = ChernobogPanelRaised, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RenaissanceGlyph(RenaissanceIcon.Overseer, Modifier.size(56.dp))
-                    Text("VOICE CONVERSATION", style = MaterialTheme.typography.labelMedium, color = ChernobogAmber)
-                    Text(state.status, style = MaterialTheme.typography.bodyMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = model::muteVoice) { Text(if (state.muted) "Unmute" else "Mute") }
-                        if (state.busy || state.speaking) OutlinedButton(onClick = model::interrupt) { Text("Interrupt") }
-                        Button(onClick = model::stopAudio) { Text("End") }
-                    }
-                }
-            }
-        } else {
-            OutlinedButton(onClick = {
-                requestContinuous = true
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) model.startVoice()
-                else permission.launch(Manifest.permission.RECORD_AUDIO)
-            }, enabled = !state.busy && !state.recording, modifier = Modifier.fillMaxWidth()) { Text("Start voice conversation") }
+        OutlinedButton(onClick = {
+            requestContinuous = true
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) model.startVoice()
+            else permission.launch(Manifest.permission.RECORD_AUDIO)
+        }, enabled = !state.busy && !state.recording, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("Start voice conversation")
         }
         if (state.turns.isEmpty() && state.partialReply.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -227,6 +209,49 @@ private fun ConversationPanel(model: ConversationViewModel, state: ConversationS
                 else permission.launch(Manifest.permission.RECORD_AUDIO)
             }, enabled = !state.busy && !state.voiceMode, modifier = Modifier.weight(1f)) { Text(if (state.recording) "Stop & send" else "Microphone") }
             Button(onClick = model::send, enabled = !state.busy && !state.recording && state.draft.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Send") }
+        }
+    }
+}
+
+@Composable
+private fun PhoneVoiceSession(model: ConversationViewModel, state: ConversationState) {
+    var transcript by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(onBack = model::stopAudio)
+    val status = when {
+        state.muted -> "Muted"
+        state.speaking -> "Speaking"
+        state.busy -> "Processing"
+        else -> state.status
+    }
+    Column(
+        Modifier.fillMaxSize().padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            RenaissanceHeading("Phone Core voice", "Continuous conversation")
+            RenaissanceGlyph(RenaissanceIcon.Overseer, Modifier.size(96.dp))
+            Text(status, style = MaterialTheme.typography.headlineSmall)
+            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            TextButton(onClick = { transcript = !transcript }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(if (transcript) "Hide transcript" else "Show transcript")
+            }
+            if (transcript) {
+                if (state.turns.isEmpty()) Text("No confirmed turns yet", color = ChernobogMuted)
+                state.turns.takeLast(20).forEach { RenaissanceRow(it.role, it.text) }
+            }
+        }
+        OutlinedButton(onClick = model::muteVoice, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(if (state.muted) "Unmute" else "Mute")
+        }
+        if (state.busy || state.speaking) OutlinedButton(
+            onClick = model::interrupt, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text("Interrupt") }
+        Button(onClick = model::stopAudio, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("End conversation")
         }
     }
 }
