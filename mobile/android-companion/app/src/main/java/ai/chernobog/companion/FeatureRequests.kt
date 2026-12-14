@@ -12,7 +12,7 @@ import org.json.JSONObject
 internal sealed interface FeatureResult<out T> {
     data object Loading : FeatureResult<Nothing>
     data class Content<T>(val value: T) : FeatureResult<T>
-    data class Failure(val message: String) : FeatureResult<Nothing>
+    data class Failure(val title: String, val message: String) : FeatureResult<Nothing>
 }
 
 internal fun JSONObject?.text(key: String): String? =
@@ -57,7 +57,13 @@ internal fun <T> FeatureContent(read: suspend () -> T, content: @Composable (T, 
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                state = FeatureResult.Failure(featureMessage(failure))
+                val title = when ((failure as? GatewayFailure)?.reason) {
+                    GatewayFailure.Reason.Pairing -> "Pairing required"
+                    GatewayFailure.Reason.Permission -> "Owner access required"
+                    GatewayFailure.Reason.RateLimited -> "Request limit reached"
+                    else -> if (failure is java.io.IOException) "Connection unavailable" else "Content unavailable"
+                }
+                state = FeatureResult.Failure(title, featureMessage(failure))
             } finally {
                 running = false
             }
@@ -66,7 +72,7 @@ internal fun <T> FeatureContent(read: suspend () -> T, content: @Composable (T, 
     LaunchedEffect(Unit) { load() }
     when (val result = state) {
         FeatureResult.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        is FeatureResult.Failure -> RenaissanceFeedback("Content unavailable", result.message, ::load)
+        is FeatureResult.Failure -> RenaissanceFeedback(result.title, result.message, ::load)
         is FeatureResult.Content -> content(result.value, ::load)
     }
 }

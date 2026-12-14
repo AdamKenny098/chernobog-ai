@@ -6,9 +6,13 @@ import org.json.JSONObject
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
+internal class GatewayFailure(val reason: Reason, message: String) : IllegalStateException(message) {
+    enum class Reason { Pairing, Permission, Rejected, Missing, RateLimited, Service }
+}
+
 internal suspend fun gateway(store: SecureCredentialStore, path: String, method: String, body: JSONObject?) =
     withContext(Dispatchers.IO) {
-        val token = store.savedToken() ?: error("Pair this device in System first.")
+        val token = store.savedToken() ?: throw GatewayFailure(GatewayFailure.Reason.Pairing, "Pair this device in System first.")
         val endpoint = EndpointPolicy.apiUrl(store.savedEndpoint(), "/api/unification/v1/" + path)
         val connection = URL(endpoint).openConnection() as HttpsURLConnection
         try {
@@ -25,12 +29,12 @@ internal suspend fun gateway(store: SecureCredentialStore, path: String, method:
             }
             when (connection.responseCode) {
                 in 200..299 -> Unit
-                401 -> error("Pairing expired. Reconnect in System.")
-                403 -> error("This paired device needs owner access on Nitro.")
-                400 -> error("The module rejected that action. Check the values or refresh and try again.")
-                404 -> error("This module or record is unavailable.")
-                429 -> error("Too many requests. Try again in a minute.")
-                else -> error("The module could not complete the request.")
+                401 -> throw GatewayFailure(GatewayFailure.Reason.Pairing, "Pairing expired. Reconnect in System.")
+                403 -> throw GatewayFailure(GatewayFailure.Reason.Permission, "This paired device needs owner access on Nitro.")
+                400 -> throw GatewayFailure(GatewayFailure.Reason.Rejected, "The module rejected that action. Check the values or refresh and try again.")
+                404 -> throw GatewayFailure(GatewayFailure.Reason.Missing, "This module or record is unavailable.")
+                429 -> throw GatewayFailure(GatewayFailure.Reason.RateLimited, "Too many requests. Try again in a minute.")
+                else -> throw GatewayFailure(GatewayFailure.Reason.Service, "The module could not complete the request.")
             }
             val output = java.io.ByteArrayOutputStream()
             connection.inputStream.use { input ->
