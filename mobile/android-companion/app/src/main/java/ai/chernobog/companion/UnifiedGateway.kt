@@ -50,4 +50,3 @@ internal suspend fun gateway(store: SecureCredentialStore, path: String, method:
             JSONObject(String(bytes, Charsets.UTF_8)).get("data")
         } finally { connection.disconnect() }
     }
-
