@@ -1,6 +1,7 @@
 package ai.chernobog.companion
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -9,6 +10,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 import java.text.NumberFormat
@@ -175,6 +178,16 @@ internal fun RenaissanceVillage() {
             TextButton(onClick = { selected = null }) { Text("District overview") }
         }
         else {
+            item {
+                Surface(color = ChernobogCharcoal, shape = MaterialTheme.shapes.medium) {
+                    Image(
+                        painter = painterResource(R.drawable.village_temple),
+                        contentDescription = "Chernobog Village Temple artwork",
+                        modifier = Modifier.fillMaxWidth().height(150.dp).padding(10.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+            }
             if (agents.isEmpty()) item { RenaissanceFeedback("No agents listed", "Refresh to check the registry again.") }
             agents.groupBy { it.district ?: "District unavailable" }.forEach { (district, members) ->
                 item { Text(district.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge, color = ChernobogAmberBright) }

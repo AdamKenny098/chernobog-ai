@@ -24,3 +24,5 @@ Chromium rendered 14 product layouts plus loading and empty. The render check as
 | System and Reminders | Settings group device and legacy connection functions. Reminders show access and delivery status. | Verify the existing pairing record, notification behavior, update integrity and installation workflow. |
 
 Final numeric scorecards require the unexecuted native checks above. Fixture review evidence should not be used to score physical performance or functional completeness.
+
+The native Village header reuses the original Temple sprite from `chernobog-village` commit `2c2c24ab69e49960fe1f9728d39496359f4e573a`, path `public/village/temple-chernobog.png`. The artwork is independent of agent status.
