@@ -39,6 +39,7 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
     val selected = Destination.valueOf(history.last())
     val stateHolder = rememberSaveableStateHolder()
     val state by model.state.collectAsState()
+    val hasNetwork by ConnectivityReconnectObserver.hasNetwork.collectAsState()
     val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE
     fun leaveScreen() {
@@ -68,12 +69,31 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
     }
     Scaffold(
         topBar = {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(if (landscape) "CHERNOBOG / CYBERDECK" else "CHERNOBOG OS",
-                    modifier = Modifier.weight(1f), color = ChernobogAmberBright,
-                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                if (selected != Destination.System) MobileUpdateControl()
+            Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RenaissanceGlyph(RenaissanceIcon.System)
+                    Text(
+                        if (landscape) "Chernobog Cyberdeck" else "Chernobog OS",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (selected != Destination.System) MobileUpdateControl()
+                }
+                if (hasNetwork == false) {
+                    Surface(color = ChernobogCharcoal) {
+                        Text(
+                            "Device offline. Server actions require a connection.",
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            color = ChernobogWarning,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
             }
         },
         containerColor = ChernobogBackground,
