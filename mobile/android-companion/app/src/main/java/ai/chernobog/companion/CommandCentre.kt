@@ -59,7 +59,7 @@ internal fun CommandCentre(navigate: (Destination) -> Unit) {
                     warnings == 1 -> "One warning reported"
                     else -> "$warnings warnings reported"
                 }
-                RenaissanceRow("Host Diagnostics", status, onOpen = { navigate(Destination.Diagnostics) })
+                RenaissanceRow("Nitro host", status)
             }
             TextButton(onClick = { navigate(Destination.Diagnostics) }) { Text("Open Host Diagnostics") }
             RenaissanceRow("Reminders", onOpen = { navigate(Destination.Reminders) })

@@ -75,7 +75,9 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RenaissanceGlyph(RenaissanceIcon.System)
+                    CompositionLocalProvider(LocalContentColor provides ChernobogAmberBright) {
+                        RenaissanceGlyph(RenaissanceIcon.System)
+                    }
                     Text(
                         if (landscape) "Chernobog Cyberdeck" else "Chernobog OS",
                         modifier = Modifier.weight(1f),
@@ -253,7 +255,15 @@ private fun PhoneVoiceSession(model: ConversationViewModel, state: ConversationS
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             RenaissanceHeading("Phone Core voice", "Continuous conversation")
-            RenaissanceGlyph(RenaissanceIcon.Overseer, Modifier.size(96.dp))
+            val voiceColor = when {
+                state.muted -> ChernobogMuted
+                state.speaking -> ChernobogAmberBright
+                state.busy -> ChernobogWarning
+                else -> ChernobogText
+            }
+            CompositionLocalProvider(LocalContentColor provides voiceColor) {
+                RenaissanceGlyph(RenaissanceIcon.Overseer, Modifier.size(96.dp))
+            }
             Text(status, style = MaterialTheme.typography.headlineSmall)
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             TextButton(onClick = { transcript = !transcript }, modifier = Modifier.heightIn(min = 48.dp)) {
