@@ -95,7 +95,35 @@ Copy the two reviewed commit SHAs from GitHub after branch publication. This blo
 )
 ```
 
-For production cutover, first save both service definitions, their active release pointers and private environment files, and take consistent SQLite backups with SQLite's backup API. Preserve the paired-device database and Life System data paths. Stage and verify the exact reviewed commits first. Promote Village using its current release mechanism and then core using the current release mechanism, with the configuration above. Verify current health, one already-paired owner device, each native module and recipe CRUD. Roll back by restoring the previous release pointers and unit/environment configuration and then rechecking both services. Keep newly written recipe data in place unless a separate data recovery is required. The legacy Village upgrade script hardcodes its original production baseline and is unsuitable for a subsequent cutover without adjustment.
+## Approved Nitro production cutover
+
+The current core and Village services use ports 3000 and 3020. The optional promotion helper preserves both bindings. It takes consistent SQLite backups, snapshots the existing systemd definitions and activates a new drop-in per service. The helper is syntax-checked only. The real cutover remains pending approval.
+
+Use the built and reviewed staging checkout paths from the previous section. Set these variables on Nitro first.
+
+| Shell variable | Required value |
+| --- | --- |
+| `CORE_STAGE`, `VILLAGE_STAGE` | On-host staged checkout paths with successful production builds |
+| `CORE_SHA`, `VILLAGE_SHA` | Reviewed Git SHAs, one per checkout |
+| `CORE_ENV`, `VILLAGE_ENV` | Root-owned mode 0600 files containing the new server-side configuration only |
+| `CORE_DB`, `VILLAGE_LIFE_DB` | Verified live paths for the existing Chernobog SQLite and Village Life System SQLite |
+
+```bash
+receipt="/root/unification-$(date -u +%Y%m%dT%H%M%SZ)"
+sudo --preserve-env=CORE_STAGE,VILLAGE_STAGE,CORE_SHA,VILLAGE_SHA,CORE_ENV,VILLAGE_ENV,CORE_DB,VILLAGE_LIFE_DB \
+  bash "$CORE_STAGE/ops/promote-unification-nitro.sh" promote "$receipt"
+```
+
+The helper checks loopback health and rejects anonymous diagnostics. After it returns, test the existing paired device, Overseer, Vault, Project Tracker, Trade Hall, diagnostics, Character Progression and recipe CRUD. Keep the staged Village release at its approved path while running it. The cutover leaves the current symlink and prior drop-ins in place.
+
+If the phone checks fail, use the same receipt path.
+
+```bash
+sudo bash "$CORE_STAGE/ops/promote-unification-nitro.sh" rollback "$receipt"
+systemctl is-active chernobog.service chernobog-village.service
+```
+
+Rollback removes the two new drop-ins and restarts the previous releases. SQLite backup restoration is a separate recovery decision. Retain the recipe database if any new recipes were created during verification.
 
 ## Windows Android debug verification
 
@@ -123,7 +151,7 @@ A debug APK uses a different signing identity from the production package. Use a
 
 - Nitro: both Next.js production compilations passed. Isolated HTTP smoke returned gateway health, rejected anonymous diagnostics and progression, and returned level 2 / 150 XP from the staging Life System fixture.
 - Core: five Unification tests, three phone/stream regression tests and the existing device enrollment/revocation integration test passed.
-- Village: 41 existing tests passed.
+- Village: 41 existing tests passed. A paired loopback device reached the staging Village registry, Character Progression, diagnostic registry and Cookbook CRUD through the built core gateway.
 - Windows: Android debug unit tests and APK compilation passed. The first launcher attempt could not write to the existing Gradle cache. The staging build used a separate writable cache and the existing dependencies.
 - SDK: verified the JDK archive against its vendor SHA-256 and the Android tools archive against the official repository index. Installed Android API 37.0 and Build Tools 36.0.0 privately on Nitro. The Gradle wrapper is pinned by its published distribution hash.
 - Nitro Android: debug unit tests and unsigned release APK build passed. An isolated rehearsal built and signed a candidate with a disposable test key, verified the fixture signing chain, published and rolled back the fixture manifest, and rejected a stale manifest hash. The production manifest hash matched before and after the rehearsal.
@@ -149,6 +177,14 @@ To withdraw that release, use the SHA-256 from the successful publication. Alrea
 bash mobile/android-companion/scripts/promote-nitro-ota.sh rollback \
   "$APPROVED_STAGE" "$HOME/chernobog-mobile-updates/updates" "$PUBLISHED_OTA_MANIFEST_SHA"
 ```
+
+## Owner actions
+
+1. Review the two integration branches and authorize merge separately from production promotion.
+2. Select the existing owner device and, if multiple profiles exist, the intended Village character. Keep the IDs and upstream credentials in Nitro's private configuration.
+3. Approve a production-signed S20 FE test, using the existing Android signing key on your side. Approve OTA publication separately after the in-place test passes.
+
+Project tracker registration draft: Operation Unification is in development and ready for integration review. Its next milestone is one paired S20 FE passing the module and upgrade checks through the approved Nitro gateway.
 
 ## Remaining verification
 
