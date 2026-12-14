@@ -51,7 +51,17 @@ internal fun CommandCentre(navigate: (Destination) -> Unit) {
                 val projects = tracker.optJSONArray("projects")
                 RenaissanceRow("Workshop", projects?.let { "${it.length()} projects reported" }, onOpen = { navigate(Destination.Workshop) })
             }
-            RenaissanceRow("Host Diagnostics", "Inspect Nitro observations", onOpen = { navigate(Destination.Diagnostics) })
+            FeatureContent({ api.get("diagnostics") }) { sample, _ ->
+                val warnings = sample.optJSONArray("warnings")?.length()
+                val status = when {
+                    warnings == null -> "Warning status unavailable"
+                    warnings == 0 -> "No warnings observed"
+                    warnings == 1 -> "One warning reported"
+                    else -> "$warnings warnings reported"
+                }
+                RenaissanceRow("Host Diagnostics", status, onOpen = { navigate(Destination.Diagnostics) })
+            }
+            TextButton(onClick = { navigate(Destination.Diagnostics) }) { Text("Open Host Diagnostics") }
             RenaissanceRow("Reminders", onOpen = { navigate(Destination.Reminders) })
         }
         item {

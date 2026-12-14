@@ -18,22 +18,27 @@ internal fun ClassControls(progress: JSONObject, busy: Boolean, submit: (JSONObj
     val availableIds = progress.rows("availableSkills").mapNotNull { it.text("id") }.toSet()
     ProgressionRows(progress, "classes") { candidate ->
         val name = candidate.getString("name")
-        if (progress.optBoolean("classSelectionAvailable")) {
-            TextButton(enabled = !busy, onClick = { classChoice = candidate.getString("id") to name }) { Text("Choose " + name) }
-        } else if (selectedClass == name) {
-            Text(name)
-            ProgressionRows(candidate, "skills") { skill ->
-                val id = skill.text("id")
-                RenaissanceRow(
-                    skill.text("name") ?: "Skill",
-                    skill.text("description"),
-                    when {
-                        id != null && id in unlockedIds -> "Unlocked"
-                        id != null && id in availableIds -> "Available"
-                        else -> "Locked"
-                    },
-                )
-            }
+        val selectable = progress.optBoolean("classSelectionAvailable")
+        RenaissanceRow(
+            name, candidate.text("description"),
+            when {
+                selectedClass == name -> "Selected"
+                selectable -> "Available"
+                else -> "Locked"
+            },
+            onOpen = if (selectable && !busy) ({ classChoice = candidate.getString("id") to name }) else null,
+        )
+        if (selectedClass == name) ProgressionRows(candidate, "skills") { skill ->
+            val id = skill.text("id")
+            RenaissanceRow(
+                skill.text("name") ?: "Skill",
+                skill.text("description"),
+                when {
+                    id != null && id in unlockedIds -> "Unlocked"
+                    id != null && id in availableIds -> "Available"
+                    else -> "Locked"
+                },
+            )
         }
     }
     ProgressionRows(progress, "availableSkills") { skill ->

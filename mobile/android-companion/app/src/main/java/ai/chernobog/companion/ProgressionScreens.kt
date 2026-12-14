@@ -29,8 +29,13 @@ internal fun CharacterScreen(openBrowser: () -> Unit) {
     ProgressionFrame("Character", "Character data shared with Village") { profile, busy, submit ->
         val title = profile.text("className") ?: "Class unselected"
         val level = profile.number("level")?.toInt()
-        Text(level?.let { "Level $it" } ?: "Level unavailable", style = MaterialTheme.typography.displaySmall)
-        Text(title, style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            RenaissanceGlyph(RenaissanceIcon.System, Modifier.size(48.dp))
+            Column(Modifier.weight(1f)) {
+                Text(level?.let { "Level $it" } ?: "Level unavailable", style = MaterialTheme.typography.displaySmall)
+                Text(title, style = MaterialTheme.typography.titleLarge)
+            }
+        }
         profile.number("totalXp")?.let { Text("${it.toInt()} total XP") }
         val earned = profile.number("levelXp")
         val next = profile.number("nextLevelXp")
