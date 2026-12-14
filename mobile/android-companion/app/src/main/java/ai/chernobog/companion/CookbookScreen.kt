@@ -2,6 +2,7 @@ package ai.chernobog.companion
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
@@ -10,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -105,11 +107,16 @@ internal fun CookbookScreen() {
                         Text("Ingredients", style = MaterialTheme.typography.titleLarge)
                     }
                     itemsIndexed(current.ingredients) { position, ingredient ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(position in selectedIngredients, { checked ->
-                                selectedIngredients = if (checked) selectedIngredients + position else selectedIngredients - position
-                            })
-                            Text(ingredient)
+                        val checked = position in selectedIngredients
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .toggleable(checked, role = Role.Checkbox, onValueChange = { value ->
+                                    selectedIngredients = if (value) selectedIngredients + position else selectedIngredients - position
+                                }),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked, onCheckedChange = null)
+                            Text(ingredient, Modifier.padding(start = 12.dp))
                         }
                     }
                     item { Text("Instructions", style = MaterialTheme.typography.titleLarge) }

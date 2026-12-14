@@ -47,14 +47,14 @@ internal fun DataScreen(
 
 private data class ProjectView(
     val id: String, val name: String, val version: String?, val objective: String?,
-    val vault: String?, val tasks: List<Pair<String, String?>>,
+    val vault: String?, val lifecycle: String?, val nextAction: String?, val tasks: List<Pair<String, String?>>,
 )
 
 private fun projects(snapshot: JSONObject) = snapshot.rows("projects").mapNotNull { item ->
     val id = item.text("id") ?: return@mapNotNull null
     ProjectView(
         id, item.text("name") ?: item.text("title") ?: id, item.text("version"), item.text("objective"),
-        item.optJSONObject("vaultLink").text("state"),
+        item.optJSONObject("vaultLink").text("state"), item.text("lifecycle"), item.text("nextAction"),
         item.rows("cards").mapNotNull { card ->
             card.text("title")?.let { it to (card.text("details") ?: card.text("lane")) }
         },
@@ -64,19 +64,32 @@ private fun projects(snapshot: JSONObject) = snapshot.rows("projects").mapNotNul
 @Composable
 internal fun RenaissanceWorkshop(openVault: () -> Unit) {
     var projectId by rememberSaveable { mutableStateOf<String?>(null) }
+    var lifecycle by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = projectId != null) { projectId = null }
     DataScreen("Workshop", "tracker", "Project Tracker") { snapshot ->
         val projects = projects(snapshot)
         val project = projects.firstOrNull { it.id == projectId }
         if (project == null) {
-            if (projects.isEmpty()) item { RenaissanceFeedback("No projects", "The shared board has no project entries.") }
-            items(projects, key = { it.id }) {
-                RenaissanceRow(it.name, it.objective, it.version, onOpen = { projectId = it.id })
+            val states = projects.mapNotNull { it.lifecycle }.distinct().sorted()
+            if (states.isNotEmpty()) item {
+                Column {
+                    FilterChip(lifecycle == null, { lifecycle = null }, label = { Text("All projects") })
+                    states.forEach { state ->
+                        FilterChip(lifecycle == state, { lifecycle = state }, label = { Text(state) })
+                    }
+                }
+            }
+            val visible = projects.filter { lifecycle == null || it.lifecycle == lifecycle }
+            if (visible.isEmpty()) item { RenaissanceFeedback("No projects", "This view has no reported project entries.") }
+            items(visible, key = { it.id }) {
+                val summary = listOfNotNull(it.lifecycle, it.objective).joinToString(" · ")
+                RenaissanceRow(it.name, summary, it.version, onOpen = { projectId = it.id })
             }
         } else {
             item {
                 RenaissanceHeading(project.name, project.version)
                 project.objective?.let { Text(it) }
+                project.nextAction?.let { RenaissanceRow("Next action", it) }
                 project.vault?.let { Text("Vault link · $it", color = ChernobogMuted) }
                 TextButton(onClick = openVault) { Text("Open Vault") }
                 TextButton(onClick = { projectId = null }) { Text("All projects") }
@@ -114,7 +127,11 @@ internal fun RenaissanceTradeHall() {
                 Text(euros(snapshot.number("nav")), style = MaterialTheme.typography.displaySmall)
                 Text("Trader net asset value", color = ChernobogMuted)
                 RenaissanceRow("Recruitment reserve", euros(snapshot.number("reserve")))
+                val observation = snapshot.number("observed")
+                val now = System.currentTimeMillis() / 1000.0
                 val state = when {
+                    observation == null -> "Unknown"
+                    !freshTradeObservation(observation, now) -> "Stale"
                     snapshot.optBoolean("paused") -> "Paused"
                     snapshot.optBoolean("ready") -> "Active"
                     else -> "Unavailable"
@@ -142,7 +159,7 @@ internal fun RenaissanceVillage() {
         val native = snapshot.optJSONObject("registry").rows("agents").mapNotNull { row ->
             val manifest = row.optJSONObject("manifest")
             manifest.text("name")?.let {
-                VillageAgent(it, manifest.text("role"), manifest.text("building"),
+                VillageAgent(it, manifest.text("role"), manifest.optJSONObject("building").text("type"),
                     row.optJSONObject("state").text("status") ?: row.text("status"))
             }
         }
@@ -160,7 +177,7 @@ internal fun RenaissanceVillage() {
         else {
             if (agents.isEmpty()) item { RenaissanceFeedback("No agents listed", "Refresh to check the registry again.") }
             agents.groupBy { it.district ?: "District unavailable" }.forEach { (district, members) ->
-                item { Text(district, style = MaterialTheme.typography.titleLarge, color = ChernobogAmberBright) }
+                item { Text(district.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge, color = ChernobogAmberBright) }
                 items(members) { RenaissanceRow(it.name, it.role, it.state, onOpen = { selected = it.name }) }
             }
         }

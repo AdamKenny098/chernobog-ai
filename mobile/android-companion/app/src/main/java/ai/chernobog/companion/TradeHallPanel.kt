@@ -23,8 +23,11 @@ import java.util.Locale
 internal data class PaperTrader(val name: String, val state: String, val strategy: String)
 internal data class TradeSnapshot(val ready: Boolean, val paused: Boolean, val observed: Double,
     val population: Int, val cap: Int, val nav: Double?, val reserve: Double?, val traders: List<PaperTrader>) {
-    fun fresh(now: Double): Boolean = observed.isFinite() && now - observed <= 180 && observed - now <= 30
+    fun fresh(now: Double): Boolean = freshTradeObservation(observed, now)
 }
+internal fun freshTradeObservation(observed: Double, now: Double): Boolean =
+    observed.isFinite() && now - observed <= 180 && observed - now <= 30
+
 internal fun parseTradeSnapshot(value: JSONObject, now: Double): TradeSnapshot {
     val traders = value.getJSONArray("traders")
     require(traders.length() <= 100) { "Too many traders" }

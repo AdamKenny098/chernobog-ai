@@ -64,6 +64,12 @@ internal fun DiagnosticsScreen(openOverseer: () -> Unit) {
                 sample.rows("upstreams").forEach { upstream ->
                     RenaissanceRow(upstream.text("name") ?: "Upstream", upstream.text("lastSuccess"), upstream.text("state"))
                 }
+                Text("Declared inventory", style = MaterialTheme.typography.titleLarge)
+                sample.rows("declaredServices").forEach { declaration ->
+                    val port = declaration.number("port")?.toInt()
+                    RenaissanceRow(declaration.text("name") ?: "Service", declaration.text("storage"),
+                        port?.let { "Port $it" })
+                }
                 Text("Services", style = MaterialTheme.typography.titleLarge)
                 FilterChip(issuesOnly, { issuesOnly = !issuesOnly }, label = { Text("Issues only") })
                 for (scope in listOf("system", "user")) {
