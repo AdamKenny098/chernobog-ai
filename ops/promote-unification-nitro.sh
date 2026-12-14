@@ -6,6 +6,12 @@ umask 077
 mode=${1:?Use promote or rollback}
 receipt=${2:?Supply a new private receipt path for promotion or the existing receipt for rollback}
 [[ $EUID -eq 0 && $receipt = /root/* && ! -L $receipt ]]
+script=$(realpath -e -- "${BASH_SOURCE[0]}")
+for trusted_path in "$script" "$(dirname "$script")"; do
+  [[ $(stat -c '%u' "$trusted_path") = 0 ]]
+  [[ $(find "$trusted_path" -maxdepth 0 -perm /022 -printf unsafe) != unsafe ]]
+done
+[[ $script = /usr/local/sbin/promote-unification-nitro.sh ]]
 core=chernobog.service
 village=chernobog-village.service
 dropin_name=zzzzzzzzzzzzzzzzzzzzzzzz-unification.conf
@@ -59,7 +65,6 @@ systemctl is-active --quiet "$village"
 [[ $(systemctl show "$core" -p User --value) = chernobog ]]
 village_user=$(systemctl show "$village" -p User --value)
 [[ -n $village_user && $village_user != root ]]
-runuser -u "$village_user" -- test -r "$village_stage/.next/BUILD_ID"
 runuser -u chernobog -- test -r "$CORE_DB"
 runuser -u "$village_user" -- test -r "$VILLAGE_LIFE_DB"
 test -x /usr/bin/node
@@ -81,12 +86,21 @@ for label, source in [("core", core), ("life", village)]:
 PY
 
 core_release="/srv/apps/chernobog/releases/unification-$CORE_SHA"
-[[ ! -e $core_release && ! -L $core_release ]]
-install -d -m 750 -o chernobog -g chernobog "$core_release"
-tar -C "$core_stage" --exclude=.git --exclude='.env*' -cf - . | tar -C "$core_release" -xf -
-chown -hR chernobog:chernobog "$core_release"
-chmod 750 "$core_release"
-runuser -u chernobog -- test -r "$core_release/.next/BUILD_ID"
+village_release="/srv/apps/chernobog-village/releases/unification-$VILLAGE_SHA"
+install -d -m 755 /srv/apps/chernobog-village /srv/apps/chernobog-village/releases
+install_release() {
+  local stage=$1 release=$2 owner=$3 group=$4
+  [[ ! -e $release && ! -L $release ]]
+  install -d -m 750 -o "$owner" -g "$group" "$release"
+  tar -C "$stage" --exclude=.git --exclude='.env*' -cf - . | tar -C "$release" -xf -
+  chown -hR "$owner:$group" "$release"
+  chmod 750 "$release"
+  runuser -u "$owner" -- test -r "$release/.next/BUILD_ID"
+  cmp -s "$stage/.next/BUILD_ID" "$release/.next/BUILD_ID"
+}
+install_release "$core_stage" "$core_release" chernobog chernobog
+install_release "$village_stage" "$village_release" "$village_user" "$(id -gn "$village_user")"
+printf '%s %s\n%s %s\n' "$CORE_SHA" "$core_release" "$VILLAGE_SHA" "$village_release" > "$receipt/releases"
 install -m 600 "$CORE_ENV" "$receipt/core.env"
 install -m 600 "$VILLAGE_ENV" "$receipt/village.env"
 printf '\nCHERNOBOG_DATA_DIR=%s\n' "$(dirname "$CORE_DB")" >> "$receipt/core.env"
@@ -100,16 +114,16 @@ ExecStart=/usr/bin/node $core_release/node_modules/next/dist/bin/next start --ho
 UNIT
 cat > "$receipt/village.conf" <<UNIT
 [Service]
-WorkingDirectory=$village_stage
+WorkingDirectory=$village_release
 EnvironmentFile=$receipt/village.env
 ExecStart=
-ExecStart=/usr/bin/node $village_stage/node_modules/next/dist/bin/next start --hostname 0.0.0.0 --port 3020
+ExecStart=/usr/bin/node $village_release/node_modules/next/dist/bin/next start --hostname 0.0.0.0 --port 3020
 UNIT
 trap 'status=$?; revert || printf "Automatic rollback failed; inspect both units immediately.\n" >&2; exit "$status"' ERR
 install -D -m 644 "$receipt/village.conf" "$village_dropin"
 install -D -m 644 "$receipt/core.conf" "$core_dropin"
 systemctl daemon-reload
-[[ $(systemctl show "$village" -p WorkingDirectory --value) = "$village_stage" ]]
+[[ $(systemctl show "$village" -p WorkingDirectory --value) = "$village_release" ]]
 [[ $(systemctl show "$core" -p WorkingDirectory --value) = "$core_release" ]]
 systemctl restart "$village"
 curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused \
@@ -120,4 +134,4 @@ curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused
 [[ $(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/unification/v1/diagnostics) = 401 ]]
 touch "$receipt/promotion-complete"
 trap - ERR
-printf '\nPromotion receipt and SQLite backups: %s\n' "$receipt"
+printf '\nActivation receipt and SQLite backups (authenticated checks still pending): %s\n' "$receipt"

@@ -38,6 +38,7 @@ private suspend fun gateway(store: SecureCredentialStore, path: String, method: 
                 in 200..299 -> Unit
                 401 -> error("Pairing expired. Reconnect in System.")
                 403 -> error("This paired device needs owner access on Nitro.")
+                400 -> error("The module rejected that action. Check the values or refresh and try again.")
                 404 -> error("This module or record is unavailable.")
                 429 -> error("Too many requests. Try again in a minute.")
                 else -> error("The module could not complete the request.")
@@ -106,6 +107,11 @@ internal fun UnifiedPanel(module: String, title: String, back: () -> Unit, legac
         when (module) {
             "overseer" -> {
                 thread.forEach { Text(it) }
+                TextButton(enabled = !busy, onClick = {
+                    request(method = "POST", body = JSONObject().put("operation", "nitroDiagnostics")) { result ->
+                        thread = thread + (result as JSONObject).getString("reply")
+                    }
+                }) { Text("Check Nitro status") }
                 OutlinedTextField(draft, { draft = it }, label = { Text("Message") }, modifier = Modifier.fillMaxWidth())
                 Button(enabled = !busy && draft.isNotBlank(), onClick = {
                     val message = draft.trim()
@@ -206,19 +212,26 @@ internal fun UnifiedPanel(module: String, title: String, back: () -> Unit, legac
                 JsonRows(value?.optJSONArray("upstreams")) { upstream ->
                     Text(upstream.optString("name") + " · " + upstream.optString("state"))
                 }
-                value?.optJSONArray("tcpPorts")?.let { ports ->
-                    Text("Listening TCP ports")
-                    Text((0 until ports.length()).joinToString(", ") { ports.getInt(it).toString() })
+                if (value != null) {
+                    Text("Listening TCP ports", style = MaterialTheme.typography.titleMedium)
+                    if (value.isNull("tcpListeners")) Text("Listener details unavailable")
+                    JsonRows(value.optJSONArray("tcpListeners")) { listener ->
+                        Text("Port " + listener.optInt("port"))
+                        if (!listener.optBoolean("ownershipObserved")) Text("Process ownership unavailable", color = ChernobogMuted)
+                        JsonRows(listener.optJSONArray("processes")) {
+                            Text(it.optString("name") + " · PID " + it.optInt("pid"))
+                        }
+                    }
+                    val backups = value.optJSONObject("backups")
+                    Text("Backup receipts", style = MaterialTheme.typography.titleMedium)
+                    if (backups?.optString("verification") != "receipt_reported") Text("No verified receipt available")
+                    JsonRows(backups?.optJSONArray("entries")) {
+                        Text(it.optString("service") + " · " + it.optString("integrity") + " · " + it.optString("checkedAt"))
+                    }
                 }
             }
             "progression" -> (data as? JSONObject)?.let { progress ->
-                Text("Level " + progress.optInt("level"))
-                Text(progress.optInt("totalXp").toString() + " total XP")
-                Text("Class: " + progress.optString("className", "Unselected"))
-                Text("Quests completed: " + progress.optInt("completedQuests"))
-                progress.optJSONObject("attributes")?.let { attributes ->
-                    attributes.keys().forEach { key -> Text(key.replaceFirstChar { it.uppercase() } + ": " + attributes.getInt(key)) }
-                }
+                ProgressionControls(progress, busy) { request(method = "POST", body = it) }
             }
             else -> {
                 val value = data as? JSONObject
