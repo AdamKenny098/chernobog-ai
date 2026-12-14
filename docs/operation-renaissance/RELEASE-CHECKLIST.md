@@ -8,7 +8,7 @@ Target version is 3.2.0. Gradle retains baseline version 3.1.0-rc.2 and code 13 
 | Phase 0 Nitro runtime and inventory | Deferred by owner | Live service identities, staging inventory, OTA manifest hash and version, and installed S20 FE version. Keep keys, tokens and credentials on their original hosts. |
 | Prototype review | Rendered | Gallery includes 14 product views, loading and empty fixtures, a narrow viewport and wide Cyberdeck. Native rendered evidence remains open. |
 | UI implementation | Branch implementation | Dedicated routes wired. Validate remaining presentation, partial/offline states, workflow details, and accessibility on Android. |
-| Native API parity | Open | See [API gaps](API-GAP-REGISTER.md). Confirm or implement supported contracts for native relationships, tracker writes, Trade Hall details/history/controls, progression history, and unified voice/history as applicable. |
+| Native API parity | Open | See [API gaps](API-GAP-REGISTER.md). Confirm or implement supported contracts for native relationships, tracker writes, Trade Hall details/history/controls, achievement and Chronicle history, and unified voice/history as applicable. |
 | Existing authentication | Open | Verify real paired origin and bearer compatibility, revocation behavior, and owner-only access. Rehearse any Phone relay changes separate from production. |
 | Android build and tests | In verification | Run complete debug unit suite and assemble debug. Verify on Nitro with pinned source and clean build output. |
 | Production package version | Deferred | Verify all relevant published, staged, and installed codes. Choose a strictly greater code and set version name 3.2.0 in the approved candidate. |

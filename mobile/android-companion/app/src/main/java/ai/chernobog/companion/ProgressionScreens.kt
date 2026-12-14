@@ -69,21 +69,28 @@ internal fun CharacterScreen(openBrowser: () -> Unit) {
 
 @Composable
 internal fun QuestScreen() {
-    var showCompleted by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable { mutableStateOf("Active") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = selected != null) { selected = null }
     ProgressionFrame("Quest Log", "Objectives and recurring commitments") { profile, busy, submit ->
         val quests = profile.quests()
         val quest = quests.firstOrNull { it.id == selected }
         if (quest == null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(!showCompleted, { showCompleted = false }, label = { Text("Active") })
-                FilterChip(showCompleted, { showCompleted = true }, label = { Text("Completed") })
+            val hasRecurring = quests.any { it.id.startsWith("daily:") || it.id.startsWith("weekly:") }
+            val filters = if (hasRecurring) listOf("Active", "Recurring", "Completed") else listOf("Active", "Completed")
+            ScrollableTabRow(selectedTabIndex = filters.indexOf(filter).coerceAtLeast(0), edgePadding = 0.dp) {
+                for (choice in filters) Tab(filter == choice, { filter = choice }, text = { Text(choice) })
             }
-            val visible = quests.filter { it.completed == showCompleted }
+            val visible = quests.filter {
+                when (filter) {
+                    "Completed" -> it.completed
+                    "Recurring" -> it.id.startsWith("daily:") || it.id.startsWith("weekly:")
+                    else -> !it.completed
+                }
+            }
             if (visible.isEmpty()) RenaissanceFeedback("No quests here", "This view has no reported objectives.")
             visible.forEach {
-                RenaissanceRow(it.title, it.objective, it.xp?.let { xp -> "+$xp XP" }, onOpen = { selected = it.id })
+                RenaissanceRow(it.title, it.objective, if (it.completed) "Completed" else it.xp?.let { xp -> "+$xp XP" }, onOpen = { selected = it.id })
             }
         } else {
             TextButton(onClick = { selected = null }) { Text("Back to quests") }

@@ -1,10 +1,12 @@
 package ai.chernobog.companion
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
 import org.json.JSONObject
 
 @Composable
@@ -72,6 +74,7 @@ internal fun CalibrationControls(progress: JSONObject, busy: Boolean, submit: (J
         value = scores[key].orEmpty(), onValueChange = { scores[key] = it.take(2) },
         label = { Text(key.replaceFirstChar { it.uppercase() } + " (1–10)") },
         singleLine = true, modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
     )
     Button(enabled = !busy && keys.all { (scores[it]?.toIntOrNull() ?: 0) in 1..10 }, onClick = {
         val values = JSONObject()
@@ -85,17 +88,39 @@ internal fun CalibrationControls(progress: JSONObject, busy: Boolean, submit: (J
 internal fun VitalityControls(progress: JSONObject, busy: Boolean, submit: (JSONObject) -> Unit) {
     var deleteVitality by remember { mutableStateOf(false) }
     Text("Vitality · " + progress.optString("today"), style = MaterialTheme.typography.titleMedium)
-    val logged = progress.optJSONObject("vitality")
+    val history = progress.optJSONObject("vitality")
+    val logged = history?.optJSONObject("selected") ?: history?.takeIf { it.has("entry_date") }
     val values = remember(progress) { mutableStateMapOf(
         "exercise" to if (logged?.isNull("exercise_minutes") == false) logged.optString("exercise_minutes") else "",
         "meals" to if (logged?.isNull("meals") == false) logged.optString("meals") else "",
         "sleep" to if (logged?.isNull("sleep_minutes") == false) (logged.optInt("sleep_minutes") / 60.0).toString() else "",
         "recovery" to if (logged?.isNull("recovery") == false) logged.optString("recovery") else "",
     ) }
-    for ((key, label) in listOf("exercise" to "Exercise minutes", "meals" to "Meals", "sleep" to "Sleep hours", "recovery" to "Recovery (1–5)"))
-        OutlinedTextField(values[key].orEmpty(), { values[key] = it.take(7) }, label = { Text(label) }, singleLine = true)
+    val fields = listOf("exercise" to "Exercise minutes", "meals" to "Meals", "sleep" to "Sleep hours", "recovery" to "Recovery (1–5)")
+    fun valid(key: String, raw: String): Boolean {
+        if (raw.isEmpty()) return true
+        if (!raw.matches(Regex("""\d{1,4}(?:\.\d{1,2})?"""))) return false
+        val number = raw.toDoubleOrNull() ?: return false
+        return when (key) {
+            "exercise" -> number in 0.0..1440.0 && number % 1.0 == 0.0
+            "meals" -> number in 0.0..24.0 && number % 1.0 == 0.0
+            "sleep" -> number in 0.0..24.0 && number * 4 % 1.0 == 0.0
+            else -> number in 1.0..5.0 && number % 1.0 == 0.0
+        }
+    }
+    for ((key, label) in fields) {
+        val invalid = !valid(key, values[key].orEmpty())
+        OutlinedTextField(
+            values[key].orEmpty(), { values[key] = it.take(7) }, label = { Text(label) },
+            singleLine = true, isError = invalid,
+            keyboardOptions = KeyboardOptions(keyboardType = if (key == "sleep") KeyboardType.Decimal else KeyboardType.Number),
+            supportingText = if (invalid) {
+                { Text(if (key == "sleep") "Use up to 24 hours in quarter-hour increments." else "Enter a whole number in the allowed range.") }
+            } else null,
+        )
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(enabled = !busy && values.values.any { it.isNotBlank() }, onClick = {
+        Button(enabled = !busy && values.values.any { it.isNotBlank() } && values.all { (key, value) -> valid(key, value) }, onClick = {
             val input = JSONObject().put("action", "saveVitality")
             values.forEach { (key, value) -> input.put(key, value) }
             submit(input)
@@ -110,6 +135,20 @@ internal fun VitalityControls(progress: JSONObject, busy: Boolean, submit: (JSON
         }) { Text("Delete") } },
         dismissButton = { TextButton(onClick = { deleteVitality = false }) { Text("Cancel") } },
     )
+    val recent = history.rows("recent")
+    if (recent.isNotEmpty()) {
+        Text("Recent vitality", style = MaterialTheme.typography.titleLarge)
+        for (entry in recent) {
+            val metrics = listOfNotNull(
+                entry.number("exercise_minutes")?.let { "${it.toInt()} min exercise" },
+                entry.number("meals")?.let { "${it.toInt()} meals" },
+                entry.number("sleep_minutes")?.let { "${it / 60} h sleep" },
+                entry.number("recovery")?.let { "Recovery ${it.toInt()}/5" },
+            )
+            RenaissanceRow(entry.text("entry_date") ?: "Date unavailable", metrics.joinToString(" · "))
+        }
+    }
+
 }
 
 @Composable
