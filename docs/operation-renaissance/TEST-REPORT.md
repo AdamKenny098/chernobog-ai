@@ -28,3 +28,13 @@ node --import tsx --test tests/unification*.test.* tests/phone-unification-relay
 ```
 
 The existing Phase II handover records prior Nitro builds, 15 Core and 43 Village tests, a paired loopback HTTP smoke, and an isolated OTA rehearsal for 3.1.0-rc.2. The historical tests are separate from the Renaissance baseline checks above.
+
+## Continuation checks
+
+| Check | Result |
+| --- | --- |
+| JVM navigation history | **2 passed.** Tested contextual Back stack, repeated destination and explicit primary history using Kotlin 2.3.21 and JUnit 4.13.2. |
+| Core phone and gateway regression | **24 passed, 0 failed.** Combined existing suites with the loopback interface fixture required in this workspace. |
+| Village regression | **43 passed, 0 failed.** Repeated all pinned Village tests. |
+| Authenticated paired smoke | **Passed with loopback interface fixture.** Enrolled an isolated device through the existing authority and exercised progression, replay rejection, Cookbook CRUD and the Overseer diagnostics action through the paired gateway. |
+| Browser prototype rendering | **Passed.** Chromium rendered all 16 samples. Checked fixture labelling, per-sample overflow on a 393 CSS pixel viewport and Cyberdeck width at a 1600 CSS pixel viewport. |
