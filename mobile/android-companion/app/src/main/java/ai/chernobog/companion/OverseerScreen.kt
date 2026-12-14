@@ -52,14 +52,21 @@ internal fun OverseerScreen(openPhone: () -> Unit, openVillage: () -> Unit, open
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         RenaissanceHeading("Overseer", if (connected) "Last request succeeded" else "Paired gateway text")
         var services by remember { mutableStateOf(false) }
-        TextButton(onClick = { services = !services }, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(if (services) "Hide conversation options" else "Voice and conversation options")
+        TextButton(onClick = { services = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("Voice and conversation options")
         }
-        if (services) {
-            RenaissanceRow("Phone Core", "Continuous voice and streaming chat", onOpen = openPhone)
-            RenaissanceRow("Village Overseer", "Village conversation and push-to-talk", onOpen = openVillage)
-            RenaissanceRow("Quest guidance", onOpen = openGuidance)
-        }
+        if (services) AlertDialog(
+            onDismissRequest = { services = false },
+            title = { Text("Conversation options") },
+            text = {
+                Column {
+                    RenaissanceRow("Phone Core", "Continuous voice and streaming chat", onOpen = { services = false; openPhone() })
+                    RenaissanceRow("Village Overseer", "Village conversation and push-to-talk", onOpen = { services = false; openVillage() })
+                    RenaissanceRow("Quest guidance", onOpen = { services = false; openGuidance() })
+                }
+            },
+            confirmButton = { TextButton(onClick = { services = false }) { Text("Close") } },
+        )
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (messages.isEmpty()) item { RenaissanceFeedback("Start a conversation", "Send a message or check Nitro status.") }
             items(messages) { turn ->

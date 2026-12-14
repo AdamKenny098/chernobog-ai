@@ -30,6 +30,8 @@ internal fun DiagnosticsScreen(openOverseer: () -> Unit) {
             RenaissanceRow("State", selectedService.status)
             RenaissanceRow("Last observation", selectedService.detail.text("lastSeen") ?: sample.text("capturedAt") ?: "Unknown")
             selectedService.detail.text("version")?.let { RenaissanceRow("Version", it) }
+            selectedService.detail.text("directory")?.let { RenaissanceRow("Working directory", it) }
+            selectedService.detail.text("substate")?.let { RenaissanceRow("Service substate", it) }
             selectedService.detail.number("restarts")?.let { RenaissanceRow("Restarts", it.toInt().toString()) }
             selectedService.detail.rows("dependencyStates").forEach { dep ->
                 RenaissanceRow(dep.text("name") ?: "Dependency", dep.text("state") ?: "Unknown")

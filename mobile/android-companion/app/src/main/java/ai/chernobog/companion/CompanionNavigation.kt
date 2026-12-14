@@ -4,14 +4,12 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -155,7 +153,7 @@ private fun ConversationPanel(model: ConversationViewModel, state: ConversationS
         if (granted) { if (requestContinuous) model.startVoice() else model.startRecording() } else model.permissionDenied()
     }
     val scroll = rememberLazyListState()
-    LaunchedEffect(state.turns.size, state.partialReply) { if (state.turns.isNotEmpty()) scroll.animateScrollToItem(state.turns.size - 1 + if (state.partialReply.isNotEmpty()) 1 else 0) }
+    LaunchedEffect(state.turns.size, state.partialReply) { val count = state.turns.size + if (state.partialReply.isNotEmpty()) 1 else 0; if (count > 0) scroll.scrollToItem(count - 1) }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -165,9 +163,9 @@ private fun ConversationPanel(model: ConversationViewModel, state: ConversationS
             TextButton(onClick = model::newConversation, enabled = !state.busy && !state.recording) { Text("New") }
         }
         if (state.voiceMode) {
-            Surface(color = ChernobogPanelRaised, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = ChernobogPanelRaised, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (state.muted) "◌" else if (state.speaking) "◉" else "◎", style = MaterialTheme.typography.displayMedium, color = ChernobogAmberBright)
+                    RenaissanceGlyph(RenaissanceIcon.Overseer, Modifier.size(56.dp))
                     Text("VOICE CONVERSATION", style = MaterialTheme.typography.labelMedium, color = ChernobogAmber)
                     Text(state.status, style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -186,7 +184,7 @@ private fun ConversationPanel(model: ConversationViewModel, state: ConversationS
         }
         if (state.turns.isEmpty() && state.partialReply.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text("◉", color = ChernobogAmber, style = MaterialTheme.typography.displayLarge)
+                RenaissanceGlyph(RenaissanceIcon.Overseer, Modifier.size(64.dp))
                 Spacer(Modifier.height(18.dp))
                 Text("A direct line to Chernobog", style = MaterialTheme.typography.titleMedium)
                 Text("Type a message, or tap the microphone to speak.", modifier = Modifier.padding(12.dp), color = ChernobogMuted)
@@ -198,13 +196,13 @@ private fun ConversationPanel(model: ConversationViewModel, state: ConversationS
                     val owner = turn.role == "You"
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (owner) Alignment.End else Alignment.Start) {
                         Text(turn.role.uppercase(), color = ChernobogMuted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                        Surface(shape = RoundedCornerShape(18.dp), color = if (owner) ChernobogPanelRaised else ChernobogPanel, tonalElevation = 2.dp, modifier = Modifier.widthIn(max = 420.dp)) {
+                        Surface(shape = MaterialTheme.shapes.medium, color = if (owner) ChernobogPanelRaised else ChernobogPanel, tonalElevation = 2.dp, modifier = Modifier.widthIn(max = 420.dp)) {
                             Text(turn.text, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
                 if (state.partialReply.isNotEmpty()) item {
-                    Surface(shape = RoundedCornerShape(18.dp), color = ChernobogPanel) {
+                    Surface(shape = MaterialTheme.shapes.medium, color = ChernobogPanel) {
                         Column(Modifier.padding(16.dp)) {
                             Text("CHERNOBOG • RESPONDING", style = MaterialTheme.typography.labelSmall, color = ChernobogAmber)
                             Text(state.partialReply, style = MaterialTheme.typography.bodyLarge)
@@ -220,7 +218,7 @@ private fun ConversationPanel(model: ConversationViewModel, state: ConversationS
             if (state.speaking) TextButton(onClick = model::interrupt) { Text("Stop audio") }
         }
         OutlinedTextField(value = state.draft, onValueChange = model::draft, enabled = !state.busy && !state.recording,
-            placeholder = { Text("Message Chernobog…") }, modifier = Modifier.fillMaxWidth(), maxLines = 4, shape = RoundedCornerShape(18.dp))
+            placeholder = { Text("Message Chernobog…") }, modifier = Modifier.fillMaxWidth(), maxLines = 4, shape = MaterialTheme.shapes.medium)
         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = {
                 requestContinuous = false
