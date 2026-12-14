@@ -23,6 +23,7 @@ private fun JSONObject.quests() = rows("quests").mapNotNull { entry ->
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CharacterScreen(openBrowser: () -> Unit) {
     var section by rememberSaveable { mutableStateOf("Attributes") }
@@ -41,7 +42,7 @@ internal fun CharacterScreen(openBrowser: () -> Unit) {
         val next = profile.number("nextLevelXp")
         if (earned != null && next != null && next > 0) RenaissanceProgress("${earned.toInt()} / ${next.toInt()} XP", (earned / next).toFloat())
         profile.number("availableSkillPoints")?.let { Text("${it.toInt()} available skill points") }
-        ScrollableTabRow(selectedTabIndex = listOf("Attributes", "Skills", "Vitality").indexOf(section), edgePadding = 0.dp) {
+        SecondaryScrollableTabRow(selectedTabIndex = listOf("Attributes", "Skills", "Vitality").indexOf(section), edgePadding = 0.dp) {
             for (name in listOf("Attributes", "Skills", "Vitality")) Tab(section == name, { section = name }, text = { Text(name) })
         }
         when (section) {
@@ -67,6 +68,7 @@ internal fun CharacterScreen(openBrowser: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun QuestScreen() {
     var filter by rememberSaveable { mutableStateOf("Active") }
@@ -78,7 +80,7 @@ internal fun QuestScreen() {
         if (quest == null) {
             val hasRecurring = quests.any { it.id.startsWith("daily:") || it.id.startsWith("weekly:") }
             val filters = if (hasRecurring) listOf("Active", "Recurring", "Completed") else listOf("Active", "Completed")
-            ScrollableTabRow(selectedTabIndex = filters.indexOf(filter).coerceAtLeast(0), edgePadding = 0.dp) {
+            SecondaryScrollableTabRow(selectedTabIndex = filters.indexOf(filter).coerceAtLeast(0), edgePadding = 0.dp) {
                 for (choice in filters) Tab(filter == choice, { filter = choice }, text = { Text(choice) })
             }
             val visible = quests.filter {

@@ -160,7 +160,7 @@ internal fun RenaissanceVillage() {
     BackHandler(enabled = selected != null) { selected = null }
     DataScreen("Village", "village", "Districts and agents") { snapshot ->
         val native = snapshot.optJSONObject("registry").rows("agents").mapNotNull { row ->
-            val manifest = row.optJSONObject("manifest")
+            val manifest = row.optJSONObject("manifest") ?: return@mapNotNull null
             manifest.text("name")?.let {
                 VillageAgent(it, manifest.text("role"), manifest.optJSONObject("building").text("type"),
                     row.optJSONObject("state").text("status") ?: row.text("status"))
