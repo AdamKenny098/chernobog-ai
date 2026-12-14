@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+: "${ANDROID_HOME:?Set the Android SDK path}"
+: "${JAVA_HOME:?Set the JDK path}"
+: "${ANDROID_BUILD_TOOLS:?Set the installed build-tools version}"
+: "${EXPECTED_COMMIT:?Set the approved source commit}"
+: "${PREVIOUS_OTA_MANIFEST:?Set the local last published manifest path}"
+: "${CHERNOBOG_ANDROID_KEYSTORE:?Set the existing release keystore path}"
+: "${CHERNOBOG_ANDROID_KEY_ALIAS:?Set the release key alias}"
+: "${CHERNOBOG_ANDROID_KS_PASS:?Provide the keystore password in the environment}"
+: "${CHERNOBOG_ANDROID_KEY_PASS:?Provide the signing-key password in the environment}"
+: "${STAGE_PARENT:?Set a private staging directory outside the OTA web root}"
+
+cd "$(dirname "$0")/.."
+[[ $(git rev-parse HEAD) = "$EXPECTED_COMMIT" && -z $(git status --porcelain) ]]
+export PATH="$JAVA_HOME/bin:$PATH"
+tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS"
+for executable in aapt apksigner zipalign; do test -x "$tools/$executable"; done
+test -r "$CHERNOBOG_ANDROID_KEYSTORE"
+test -r "$PREVIOUS_OTA_MANIFEST"
+previous_file=$(python3 -c 'import json,re,sys; v=json.load(open(sys.argv[1]))["file"]; assert re.fullmatch(r"[A-Za-z0-9_-]+\.apk", v); print(v)' "$PREVIOUS_OTA_MANIFEST")
+previous_apk=$(dirname "$PREVIOUS_OTA_MANIFEST")/"$previous_file"
+python3 - "$PREVIOUS_OTA_MANIFEST" "$previous_apk" <<'PY'
+import hashlib, json, sys
+with open(sys.argv[2], "rb") as apk:
+    assert hashlib.file_digest(apk, "sha256").hexdigest() == json.load(open(sys.argv[1]))["sha256"].lower()
+PY
+previous_cert=$("$tools/apksigner" verify --print-certs "$previous_apk" | grep 'certificate SHA-256 digest:')
+[[ -n $previous_cert ]]
+
+# Keep signing passwords out of Gradle and dependency subprocesses.
+env -u CHERNOBOG_ANDROID_KS_PASS -u CHERNOBOG_ANDROID_KEY_PASS bash ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
+test -f "$unsigned"
+mkdir -p "$STAGE_PARENT"
+stage=$(mktemp -d "$STAGE_PARENT/release.XXXXXX")
+"$tools/zipalign" -f -P 16 4 "$unsigned" "$stage/aligned.apk"
+"$tools/apksigner" sign --ks "$CHERNOBOG_ANDROID_KEYSTORE" --ks-key-alias "$CHERNOBOG_ANDROID_KEY_ALIAS" \
+  --ks-pass env:CHERNOBOG_ANDROID_KS_PASS --key-pass env:CHERNOBOG_ANDROID_KEY_PASS \
+  --out "$stage/candidate.apk" "$stage/aligned.apk"
+"$tools/zipalign" -c -P 16 4 "$stage/candidate.apk"
+current_cert=$("$tools/apksigner" verify --print-certs "$stage/candidate.apk" | grep 'certificate SHA-256 digest:')
+[[ $current_cert = "$previous_cert" ]]
+"$tools/aapt" dump badging "$stage/candidate.apk" > "$stage/badging.txt"
+python3 - "$stage" "$PREVIOUS_OTA_MANIFEST" <<'PY'
+from pathlib import Path
+import hashlib, json, re, sys
+
+stage = Path(sys.argv[1])
+previous = json.loads(Path(sys.argv[2]).read_text())
+package = re.search(r"^package: name='ai\.chernobog\.companion' versionCode='(\d+)' versionName='([^']+)'",
+                    (stage / "badging.txt").read_text(), re.MULTILINE)
+assert package, "Wrong application ID or missing package metadata"
+code, name = int(package[1]), package[2]
+assert code > int(previous["versionCode"]), "Version code must increase"
+filename = f"chernobog-mobile-{code}.apk"
+apk = stage / "candidate.apk"
+with apk.open("rb") as data:
+    digest = hashlib.file_digest(data, "sha256").hexdigest()
+apk.rename(stage / filename)
+(stage / "latest.json").write_text(json.dumps(
+    {"versionCode": code, "versionName": name, "sha256": digest, "file": filename},
+    indent=2,
+) + "\n")
+PY
+printf 'Validated staging directory: %s\n' "$stage"

@@ -25,7 +25,7 @@ internal fun CommandCentre(state: ConversationState, navigate: (Int) -> Unit) {
             border = BorderStroke(1.dp, ChernobogBorder), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("THE OVERSEER", color = ChernobogAmberBright, style = MaterialTheme.typography.labelLarge)
-                Text("Private Village connection", style = MaterialTheme.typography.titleMedium)
+                Text("Paired connection", style = MaterialTheme.typography.titleMedium)
                 Button(onClick = { navigate(12) }, modifier = Modifier.fillMaxWidth()) { Text("Open communication") }
             }
         }
@@ -36,6 +36,9 @@ internal fun CommandCentre(state: ConversationState, navigate: (Int) -> Unit) {
             ModuleTile("Vault", "Memory & knowledge", Modifier.weight(1f)) { navigate(2) }
             ModuleTile("System", "Connection & device", Modifier.weight(1f)) { navigate(3) }
         }
+        ModuleTile("Village", "Agents and service status", Modifier.fillMaxWidth()) { navigate(13) }
+        ModuleTile("Host diagnostics", "Nitro resources and service health", Modifier.fillMaxWidth()) { navigate(14) }
+        ModuleTile("Cookbook", "Personal recipes", Modifier.fillMaxWidth()) { navigate(15) }
         ModuleTile("Character", "Attributes, skills & progression", Modifier.fillMaxWidth()) { navigate(4) }
         ModuleTile("Quest Log", "Objectives & habits", Modifier.fillMaxWidth()) { navigate(5) }
         ModuleTile("Inner Circle", "Relationships & commitments", Modifier.fillMaxWidth()) { navigate(6) }

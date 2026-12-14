@@ -77,17 +77,23 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
                     0 -> CommandCentre(state, navigate)
                     1 -> if (landscape) CyberdeckConversation(model, state) { navigate(3) }
                          else ConversationPanel(model, state) { navigate(3) }
-                    2 -> MemoryPanel()
+                    2 -> UnifiedPanel("vault", "Vault", { navigate(0) }, { navigate(17) })
                     3 -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion)
-                    4 -> LifeModule("Character", "View your existing character, progression, attributes and skills.", listOf("Character sheet" to "character-name", "Class and skills" to "life-class", "Attributes" to "life-attributes", "Achievements" to "life-achievements")) { navigate(0) }
+                    4 -> UnifiedPanel("progression", "Character progression", { navigate(0) }, { navigate(18) })
+                    18 -> LifeModule("Character", "View your existing character, progression, attributes and skills.", listOf("Character sheet" to "character-name", "Class and skills" to "life-class", "Attributes" to "life-attributes", "Achievements" to "life-achievements")) { navigate(0) }
                     5 -> LifeModule("Quest Log", "Complete daily and weekly quests through the existing server ledger. XP is awarded there, not on this phone.", listOf("Quest board" to "quest-log", "Vitality journal" to "life-vitality", "Chronicle" to "life-chronicle")) { navigate(0) }
                     6 -> LifeModule("Inner Circle", "Manage your commitments and shared goals. No inferred affection scores or automated messages.", listOf("Social Codex" to "life-social", "Companion / Theo" to "life-companion")) { navigate(0) }
-                    7 -> WorkshopPanel(back = { navigate(0) }, openVault = { navigate(2) })
-                    8 -> TradeHallPanel { navigate(0) }
+                    7 -> UnifiedPanel("tracker", "Project tracker", { navigate(0) })
+                    8 -> UnifiedPanel("trade", "Trade Hall", { navigate(0) })
                     9 -> CyberdeckPanel(state, navigate)
                     10 -> LifeModule("Overseer guidance", "Ask the Village Overseer about your current quests and progression.", listOf("Open quest guidance" to "life-overseer")) { navigate(0) }
                     11 -> ReminderControlPanel { navigate(0) }
-                    12 -> VillageOverseerPanel(overseer, landscape, { navigate(1) }, { navigate(10) })
+                    12 -> UnifiedPanel("overseer", "Overseer", { navigate(0) }, { navigate(16) })
+                    13 -> UnifiedPanel("village", "Village", { navigate(0) })
+                    14 -> UnifiedPanel("diagnostics", "Host diagnostics", { navigate(0) })
+                    15 -> UnifiedPanel("cookbook", "Cookbook", { navigate(0) })
+                    16 -> VillageOverseerPanel(overseer, landscape, { navigate(1) }, { navigate(10) })
+                    17 -> MemoryPanel()
                     else -> CommandCentre(state, navigate)
                 }
             }
