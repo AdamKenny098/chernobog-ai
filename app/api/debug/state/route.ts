@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
-import { getRecentToolCalls } from "@chernobog/core/db";
-import { getMemories, getRecentMessages } from "@/lib/chernobog/memory";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 type DebugMessage = {
   id: number;
@@ -36,6 +35,10 @@ function safeJsonParse(value: unknown): unknown {
 }
 
 export async function GET() {
+  const [{ getRecentToolCalls }, { getMemories, getRecentMessages }] = await Promise.all([
+    import("@chernobog/core/db"),
+    import("@/lib/chernobog/memory"),
+  ]);
   const messages = getRecentMessages(20) as DebugMessage[];
   const memories = getMemories(50);
 

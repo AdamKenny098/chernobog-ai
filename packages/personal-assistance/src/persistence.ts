@@ -1,4 +1,4 @@
-import Database from "better-sqlite3";
+import { openChernobogDatabase } from "../../../lib/chernobog/sqliteConnection.mjs";
 import path from "node:path";
 
 /**
@@ -18,10 +18,9 @@ export const personalAssistanceDatabasePath = path.join(
   "chernobog.db",
 );
 
-export const personalAssistanceDb = new Database(
+export const personalAssistanceDb = openChernobogDatabase(
   personalAssistanceDatabasePath,
 );
-personalAssistanceDb.pragma("journal_mode = WAL");
 
 export function closePersonalAssistancePersistence(): void {
   try {

@@ -1,4 +1,4 @@
-import Database from "better-sqlite3";
+import { openChernobogDatabase } from "./sqliteConnection.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -15,64 +15,66 @@ export const chernobogDatabasePath = path.join(
   "chernobog.db",
 );
 
-export const db = new Database(chernobogDatabasePath);
+export const db = openChernobogDatabase(chernobogDatabasePath);
 
-db.pragma("journal_mode = WAL");
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS messages (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    role TEXT NOT NULL,
-    content TEXT NOT NULL,
-    route TEXT,
-    session_id TEXT,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  );
+db.transaction(() => {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      route TEXT,
 
-  CREATE TABLE IF NOT EXISTS memories (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    fact TEXT NOT NULL UNIQUE,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  );
+      session_id TEXT,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
 
-  CREATE TABLE IF NOT EXISTS tool_calls (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    tool_name TEXT NOT NULL,
-    input_json TEXT NOT NULL,
-    output_json TEXT,
-    success INTEGER NOT NULL,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  );
+    CREATE TABLE IF NOT EXISTS memories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      fact TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
 
-  CREATE TABLE IF NOT EXISTS session_state (
-    session_id TEXT PRIMARY KEY,
-    state_json TEXT NOT NULL,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  );
-`);
+    CREATE TABLE IF NOT EXISTS tool_calls (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tool_name TEXT NOT NULL,
+      input_json TEXT NOT NULL,
+      output_json TEXT,
+      success INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
 
-type MessageColumnInfo = {
-  name: string;
-};
+    CREATE TABLE IF NOT EXISTS session_state (
+      session_id TEXT PRIMARY KEY,
+      state_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
 
-const messageColumns = db
-  .prepare("PRAGMA table_info(messages)")
-  .all() as MessageColumnInfo[];
+  type MessageColumnInfo = {
+    name: string;
+  };
 
-if (
-  !messageColumns.some(
-    (column) => column.name === "session_id",
-  )
-) {
-  db.exec(
-    "ALTER TABLE messages ADD COLUMN session_id TEXT",
-  );
-}
+  const messageColumns = db
+    .prepare("PRAGMA table_info(messages)")
+    .all() as MessageColumnInfo[];
 
-db.exec(`
-  CREATE INDEX IF NOT EXISTS idx_messages_session_id_id
-  ON messages(session_id, id);
-`);
+  if (
+    !messageColumns.some(
+      (column) => column.name === "session_id",
+    )
+  ) {
+    db.exec(
+      "ALTER TABLE messages ADD COLUMN session_id TEXT",
+    );
+  }
+
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_messages_session_id_id
+    ON messages(session_id, id);
+  `);
+}).immediate();
 
 type LogToolCallInput = {
   toolName: string;

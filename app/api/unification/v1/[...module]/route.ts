@@ -1,4 +1,4 @@
-import { authenticatePersonalAssistanceMobileRequest } from "@chernobog/personal-assistance";
+import { authenticateOwnerDevice } from "@/lib/unification/authority.mjs";
 import { handleGateway } from "@/lib/unification/gateway.mjs";
 
 export const runtime = "nodejs";
@@ -8,7 +8,7 @@ type Context = { params: Promise<{ module: string[] }> };
 
 async function route(request: Request, context: Context) {
   const { module } = await context.params;
-  return handleGateway(request, module, authenticatePersonalAssistanceMobileRequest);
+  return handleGateway(request, module, authenticateOwnerDevice);
 }
 
 export { route as GET, route as POST, route as PUT, route as DELETE };

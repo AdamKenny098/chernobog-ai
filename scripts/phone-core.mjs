@@ -3,13 +3,14 @@ import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { relayPairedPhoneRequest } from './phone-unification-relay.mjs';
 import { handlePhoneInterface } from './phone-interface.mjs';
 import { readOllamaStream } from './phone-stream.mjs';
 import { createPhoneInferenceRouter } from './phone-inference-router.mjs';
 import { CHERNOBOG_CONVERSATION_STYLE } from './phone-personality.mjs';
 import { OwnerMemory, MemoryError } from './phone-memory.mjs';
 
-export async function createPhoneCore({ token, dataDir, model = 'gemma3:4b', ollama = 'http://127.0.0.1:11434', fetchModel = fetch, frontend, speech = 'http://127.0.0.1:3194', fetchUpstream = fetch, desktopUrl, desktopSecret }) {
+export async function createPhoneCore({ token, dataDir, model = 'gemma3:4b', ollama = 'http://127.0.0.1:11434', fetchModel = fetch, frontend, gateway, authority, speech = 'http://127.0.0.1:3194', fetchUpstream = fetch, desktopUrl, desktopSecret }) {
   if (!token || Buffer.byteLength(token) < 32 || !path.isAbsolute(dataDir)) throw new Error('Absolute data directory and 32-byte token required');
   await mkdir(dataDir, { recursive: true, mode: 0o700 });
   const page = await readFile(new URL('../deploy/phone/index.html', import.meta.url));
@@ -27,6 +28,7 @@ export async function createPhoneCore({ token, dataDir, model = 'gemma3:4b', oll
       if (req.method === 'GET' && req.url === '/style.css') { res.writeHead(200, { 'Content-Type': 'text/css' }); return res.end(await readFile(new URL('../deploy/phone/style.css', import.meta.url))); }
       if (req.method === 'GET' && req.url === '/health/live') return send(200, { ok: true });
       if (req.method === 'POST' && req.headers.origin && req.headers.origin !== `https://${req.headers.host}` && req.headers.origin !== `http://${req.headers.host}`) return send(403, { error: 'Origin rejected' });
+      if (await relayPairedPhoneRequest(req, res, { gateway, authority, fetchUpstream })) return;
       const cookie = req.headers.cookie?.split(';').map(value => value.trim()).find(value => value.startsWith('__Host-chernobog='))?.slice('__Host-chernobog='.length);
       const supplied = Buffer.from(req.headers.authorization ?? (cookie ? `Bearer ${cookie}` : ''));
       const expected = Buffer.from(`Bearer ${token}`);
@@ -128,7 +130,7 @@ export async function createPhoneCore({ token, dataDir, model = 'gemma3:4b', oll
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const server = await createPhoneCore({ token: process.env.CHERNOBOG_PHONE_TOKEN, dataDir: process.env.CHERNOBOG_PHONE_DATA ?? '/var/lib/chernobog-phone', model: process.env.CHERNOBOG_PHONE_MODEL, ollama: process.env.OLLAMA_URL, frontend: process.env.CHERNOBOG_FRONTEND_URL, desktopUrl: process.env.CHERNOBOG_DESKTOP_URL, desktopSecret: process.env.CHERNOBOG_DESKTOP_SECRET });
+  const server = await createPhoneCore({ token: process.env.CHERNOBOG_PHONE_TOKEN, dataDir: process.env.CHERNOBOG_PHONE_DATA ?? '/var/lib/chernobog-phone', model: process.env.CHERNOBOG_PHONE_MODEL, ollama: process.env.OLLAMA_URL, frontend: process.env.CHERNOBOG_FRONTEND_URL, gateway: process.env.CHERNOBOG_UNIFICATION_CORE_ORIGIN, authority: process.env.CHERNOBOG_UNIFICATION_OVERSEER_ORIGIN, desktopUrl: process.env.CHERNOBOG_DESKTOP_URL, desktopSecret: process.env.CHERNOBOG_DESKTOP_SECRET });
   server.listen(3192, '127.0.0.1');
   const stop = () => { server.close(); server.closeIdleConnections(); setTimeout(() => process.exit(1), 130000).unref(); };
   process.once('SIGTERM', stop);
