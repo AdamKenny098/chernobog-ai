@@ -8,9 +8,9 @@
 | Village | `AdamKenny098/chernobog-village`, `integration/operation-unification-phase-2` at `2c2c24ab69e49960fe1f9728d39496359f4e573a`. GitHub verified the branch and pinned files. The repository required authenticated content access. |
 | Branch selection | Core Phase II contains its default branch and is 53 commits ahead. Village Phase II contains its default branch and is 22 commits ahead. Renaissance is based on Core Phase II to carry forward the unified identity and progression work. |
 | GitHub releases | Both GitHub Releases collections returned no entries at audit time. GitHub Releases do not establish Nitro's OTA state. |
-| Nitro staging | The prior Phase II handover reports 3.1.0-rc.2 / code 13, independent test builds, and isolated OTA with a disposable signer. The current staging directory and candidate artifact remain unverified. |
+| Nitro staging | Prior Phase II evidence reports 3.1.0-rc.2 / code 13, an isolated OTA rehearsal, and a later build whose signing certificate was reported to match the published OTA APK. This audit did not independently verify the staging artifact or signature. |
 | Nitro production | Prior handover and the owner's earlier December 14 verification report 3.0.0-rc.1 / code 11 in the live manifest. SSH from this workspace to the established tailnet endpoint returns network unreachable. Current live server and OTA state remain unverified here. |
-| Physical phone | The Galaxy S20 FE, installed package, paired origin, and signing compatibility remain unverified from this workspace. |
+| Physical phone | The owner reported installing 3.1.0-rc.2 on the Galaxy S20 FE on December 14. Installed package metadata, preserved app data, paired origin and post-install module access remain unverified in this audit. |
 
 ## Source findings
 
@@ -21,6 +21,21 @@
 - Vault search is server-side. The progression, recipe and diagnostic interfaces currently render values or forms with limited visual hierarchy. The active Trade Hall route exposes a summary; separate legacy typed parsers exist.
 - System exposes separate legacy phone and Village configuration. Navigation and `MainActivity.onStop` both stop active audio and need corresponding regression checks during restructuring.
 - Existing app screenshots could not be collected because neither the paired device nor an emulator is available in this workspace. A source approximation would not establish actual baseline rendering.
+
+## Proposed palette contrast check
+
+Calculated with sRGB relative luminance using the specification's exact tokens. These ratios cover static colour pairs. Final component, font and state validation remains part of the design phase.
+
+| Foreground | Obsidian | Gunmetal | Raised gunmetal |
+| --- | ---: | ---: | ---: |
+| Aged silver | 14.94 | 12.48 | 10.59 |
+| Muted silver | 7.77 | 6.49 | 5.51 |
+| Deep crimson | 2.14 | 1.78 | 1.51 |
+| Active crimson | 5.02 | 4.19 | 3.56 |
+| Steel | 1.92 | 1.60 | 1.36 |
+| Critical red | 5.97 | 4.99 | 4.23 |
+
+Aged silver and muted silver meet the ordinary text target on all three surfaces. Active crimson meets the 4.5:1 target on Obsidian. Critical red needs a lighter accompanying text colour on raised gunmetal. Use stronger tokens for essential control outlines, focus and error text. Deep crimson can remain a decorative brand colour.
 
 ## Blocking evidence
 
