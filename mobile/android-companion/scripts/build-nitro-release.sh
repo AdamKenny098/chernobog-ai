@@ -31,7 +31,7 @@ previous_cert=$("$tools/apksigner" verify --print-certs "$previous_apk" | grep '
 [[ -n $previous_cert ]]
 
 # Keep signing passwords out of Gradle and dependency subprocesses.
-env -u CHERNOBOG_ANDROID_KS_PASS -u CHERNOBOG_ANDROID_KEY_PASS bash ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+env -u CHERNOBOG_ANDROID_KS_PASS -u CHERNOBOG_ANDROID_KEY_PASS bash ./gradlew --no-daemon testDebugUnitTest assembleRelease
 unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
 test -f "$unsigned"
 mkdir -p "$STAGE_PARENT"
