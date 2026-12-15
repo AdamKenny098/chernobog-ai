@@ -108,3 +108,28 @@ test('owner tracker writes preserve the board revision and upstream conflict wit
   assert.equal(conflict.status, 409);
   assert.deepEqual(await conflict.json(), { ok: false, error: 'tracker_conflict' });
 });
+
+test('relationship and Trade Hall detail routes use the fixed authenticated Village authority', async t => {
+  const calls = [];
+  const server = createServer((incoming, outgoing) => {
+    calls.push([incoming.method, incoming.url, incoming.headers.authorization]);
+    incoming.resume();
+    outgoing.writeHead(200, { 'content-type': 'application/json' }).end('{}');
+  }).listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const local = { ...env, CHERNOBOG_UNIFICATION_VILLAGE_ORIGIN: 'http://127.0.0.1:' + server.address().port };
+  const keys = { ...local, CHERNOBOG_UNIFICATION_VILLAGE_PROGRESSION_TOKEN: 'village-server-only' };
+  for (const route of ['relationships', 'trade-details']) {
+    assert.equal((await request(route, 'GET', undefined, local)).status, 503);
+    assert.equal((await request(route, 'GET', undefined, keys, () => ({ deviceId: 'other' }))).status, 403);
+    assert.equal((await request(route, 'GET', undefined, keys)).status, 200);
+  }
+  assert.equal((await request('relationships', 'POST', { action: 'status' }, keys)).status, 200);
+  assert.equal((await request('trade-details', 'POST', {}, keys)).status, 405);
+  assert.deepEqual(calls, [
+    ['GET', '/api/relationships', 'Bearer village-server-only'],
+    ['GET', '/api/trade-hall/operator', 'Bearer village-server-only'],
+    ['POST', '/api/relationships', 'Bearer village-server-only'],
+  ]);
+});

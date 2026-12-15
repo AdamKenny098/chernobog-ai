@@ -42,12 +42,35 @@ internal fun CharacterScreen(openBrowser: () -> Unit) {
         val next = profile.number("nextLevelXp")
         if (earned != null && next != null && next > 0) RenaissanceProgress("${earned.toInt()} / ${next.toInt()} XP", (earned / next).toFloat())
         profile.number("availableSkillPoints")?.let { Text("${it.toInt()} available skill points") }
-        SecondaryScrollableTabRow(selectedTabIndex = listOf("Attributes", "Skills", "Vitality").indexOf(section), edgePadding = 0.dp) {
-            for (name in listOf("Attributes", "Skills", "Vitality")) Tab(section == name, { section = name }, text = { Text(name) })
+        val tabs = listOf("Attributes", "Skills", "Vitality", "Achievements", "Chronicle")
+        SecondaryScrollableTabRow(selectedTabIndex = tabs.indexOf(section).coerceAtLeast(0), edgePadding = 0.dp) {
+            for (name in tabs) Tab(section == name, { section = name }, text = { Text(name) })
         }
         when (section) {
             "Skills" -> ClassControls(profile, busy, submit)
             "Vitality" -> VitalityControls(profile, busy, submit)
+            "Achievements" -> {
+                val achievements = profile.rows("achievements")
+                if (achievements.isEmpty()) RenaissanceFeedback("Achievements unavailable", "Check the Village character page for the full record.")
+                achievements.forEach {
+                    RenaissanceRow(it.text("name") ?: "Achievement", it.text("description"),
+                        if (it.optBoolean("earned")) "Earned" else "Locked")
+                }
+            }
+            "Chronicle" -> {
+                val chronicle = profile.optJSONObject("chronicle")
+                val events = chronicle.rows("events")
+                if (events.isEmpty()) RenaissanceFeedback("No Chronicle entries", "Village has not returned any recent entries.")
+                events.forEach { entry ->
+                    val quest = profile.quests().firstOrNull { it.id == entry.text("id") }
+                    val provenance = listOfNotNull(entry.text("recorded_at"), entry.text("detail"),
+                        entry.text("memory_id")?.let { "Vault record " + it }).joinToString(" · ")
+                    RenaissanceRow(entry.text("title") ?: quest?.title ?: "Recorded quest", provenance,
+                        entry.number("xp")?.let { "${it.toInt()} XP" })
+                }
+                if (chronicle?.optBoolean("hasOlder") == true) Text("Older entries are available in Village.", color = ChernobogMuted)
+                profile.text("characterId")?.let { RenaissanceRow("Village owner character ID", it) }
+            }
             else -> {
                 var calibrating by rememberSaveable { mutableStateOf(false) }
                 if (calibrating) {

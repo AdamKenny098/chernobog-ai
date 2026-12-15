@@ -13,7 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-internal data class WorkshopEdit(val board: JSONObject, val projectId: String?)
+internal data class WorkshopEdit(val board: JSONObject, val projectId: String?, val refresh: () -> Unit)
 
 private val workshopLifecycles = listOf("Unclassified", "Planned", "Active", "Paused", "Completed", "Archived")
 

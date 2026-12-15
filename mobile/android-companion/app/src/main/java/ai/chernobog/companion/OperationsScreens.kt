@@ -71,20 +71,18 @@ internal fun RenaissanceWorkshop(openVault: () -> Unit) {
     var projectId by rememberSaveable { mutableStateOf<String?>(null) }
     var lifecycle by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = projectId != null) { projectId = null }
+    edit?.let { active ->
+        WorkshopEditor(active, api, onDismiss = { edit = null }, onSaved = { id ->
+            edit = null
+            projectId = id
+            active.refresh()
+        })
+    }
     DataScreen("Workshop", "tracker", "Project Tracker") { snapshot, refresh ->
         val projects = projects(snapshot)
         val project = projects.firstOrNull { it.id == projectId }
-        item {
-            edit?.let { active ->
-                WorkshopEditor(active, api, onDismiss = { edit = null }, onSaved = { id ->
-                    edit = null
-                    projectId = id
-                    refresh()
-                })
-            }
-        }
         if (project == null) {
-            item { OutlinedButton(onClick = { edit = WorkshopEdit(snapshot, null) }) { Text("New project") } }
+            item { OutlinedButton(onClick = { edit = WorkshopEdit(snapshot, null, refresh) }) { Text("New project") } }
             val states = projects.mapNotNull { it.lifecycle }.distinct().sorted()
             if (states.isNotEmpty()) item {
                 Column {
@@ -106,7 +104,7 @@ internal fun RenaissanceWorkshop(openVault: () -> Unit) {
                 project.objective?.let { Text(it) }
                 project.nextAction?.let { RenaissanceRow("Next action", it) }
                 project.vault?.let { Text("Vault link · $it", color = ChernobogMuted) }
-                TextButton(onClick = { edit = WorkshopEdit(snapshot, project.id) }) { Text("Edit project") }
+                TextButton(onClick = { edit = WorkshopEdit(snapshot, project.id, refresh) }) { Text("Edit project") }
                 TextButton(onClick = openVault) { Text("Open Vault") }
                 TextButton(onClick = { projectId = null }) { Text("All projects") }
             }
@@ -124,6 +122,7 @@ private fun euros(amount: Double?): String = amount?.let {
 
 @Composable
 internal fun RenaissanceTradeHall() {
+    val api = rememberFeatureRequests()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = selected != null) { selected = null }
     DataScreen("Trade Hall", "trade", "Paper trading · virtual capital") { snapshot, _ ->
@@ -135,7 +134,19 @@ internal fun RenaissanceTradeHall() {
             item {
                 RenaissanceHeading(trader.name, trader.strategy)
                 RenaissanceRow("Trader state", trader.state ?: "Unknown")
-                RenaissanceFeedback("Performance history unavailable", "The paired gateway provides trader identity, strategy and state.")
+                FeatureContent({ api.get("trade-details") }) { report, _ ->
+                    val detail = report.rows("traders").firstOrNull { it.text("id") == trader.id }
+                    if (!report.optBoolean("paperOnly") || detail == null) {
+                        RenaissanceFeedback("Details unavailable", "The valid paper-trading report did not include this trader.")
+                    } else {
+                        RenaissanceRow("Net asset value", euros(detail.number("nav_eur")))
+                        RenaissanceRow("Available cash", euros(detail.number("cash_eur")))
+                        RenaissanceRow("Reported profit and loss", euros(detail.number("pnl_eur")))
+                        RenaissanceRow("Realised profit and loss", euros(detail.number("realized_eur")))
+                        detail.number("fills")?.let { RenaissanceRow("Reported fills", it.toInt().toString()) }
+                    }
+                }
+                Text("Transaction history and controls need a supported Trade Hall contract.", color = ChernobogMuted)
                 TextButton(onClick = { selected = null }) { Text("All traders") }
             }
         } else {
