@@ -1,6 +1,7 @@
 package ai.chernobog.companion
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -184,6 +186,13 @@ internal fun RenaissanceTradeHall() {
                         detail.number("fills")?.let { RenaissanceRow("Reported fills", it.toInt().toString()) }
                     }
                 }
+                Text("Paper performance", style = MaterialTheme.typography.titleMedium)
+                FeatureContent({ api.post("trade-details", JSONObject().put("action", "performance").put("traderId", trader.id)) }) { report, _ ->
+                    if (report.optBoolean("paperOnly")) {
+                        report.number("returnPercent")?.let { RenaissanceRow("Reported return", percentages(it)) }
+                        PaperObservations(report)
+                    }
+                }
                 Text("Recent paper ledger", style = MaterialTheme.typography.titleMedium)
                 FeatureContent({ api.post("trade-details", JSONObject().put("action", "history").put("traderId", trader.id)) }) { report, _ ->
                     val rows = if (report.optBoolean("paperOnly")) report.rows("entries") else emptyList()
@@ -227,6 +236,37 @@ internal fun RenaissanceTradeHall() {
             }
         }
     }
+}
+
+private fun percentages(value: Double): String = String.format(Locale.getDefault(), "%+.2f%%", value)
+
+@Composable
+private fun PaperObservations(report: JSONObject) {
+    val points = report.rows("observations").mapNotNull { item ->
+        val timestamp = item.number("timestamp")?.toLong() ?: return@mapNotNull null
+        val percent = item.number("returnPercent") ?: return@mapNotNull null
+        timestamp to percent
+    }.distinctBy { it.first }.sortedBy { it.first }
+    if (points.size < 2) {
+        Text("Insufficient aligned observations for a return chart.", color = ChernobogMuted)
+        return
+    }
+    val start = points.first().first
+    val duration = (points.last().first - start).toDouble()
+    val low = minOf(0.0, points.minOf { it.second })
+    val high = maxOf(0.0, points.maxOf { it.second })
+    val range = (high - low).coerceAtLeast(0.01)
+    Canvas(Modifier.fillMaxWidth().padding(8.dp).height(96.dp)) {
+        fun heightAt(value: Double) = size.height * (1 - ((value - low) / range).toFloat())
+        val zero = heightAt(0.0)
+        drawLine(ChernobogBorder, Offset(0f, zero), Offset(size.width, zero))
+        for ((time, value) in points) {
+            val x = ((time - start) / duration).toFloat() * size.width
+            drawCircle(ChernobogAmberBright, 2.dp.toPx(), Offset(x, heightAt(value)))
+        }
+    }
+    Text("${points.size} observed returns · ${percentages(points.first().second)} to ${percentages(points.last().second)}",
+        color = ChernobogMuted, style = MaterialTheme.typography.bodySmall)
 }
 
 private data class VillageAgent(val name: String, val role: String?, val district: String?, val state: String?)
