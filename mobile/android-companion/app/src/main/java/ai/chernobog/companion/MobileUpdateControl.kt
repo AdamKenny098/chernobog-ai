@@ -24,7 +24,6 @@ import javax.net.ssl.HttpsURLConnection
 private const val DEFAULT_UPDATE_BASE = "https://homelab-server.tail3fcb3d.ts.net:10444/updates"
 private const val MAX_APK = 200L * 1024 * 1024
 private fun digest(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it.toInt() and 255) }
-private data class MobileRelease(val code: Long, val name: String, val hash: String, val file: String)
 private fun request(url: String): HttpsURLConnection {
     val connection = URL(url).openConnection() as HttpsURLConnection
     connection.instanceFollowRedirects = false
@@ -41,9 +40,7 @@ private fun readRelease(base: String): MobileRelease {
         val raw = c.inputStream.use { it.readNBytes(16385) }
         require(raw.size <= 16384) { "Update manifest too large" }
         val j = JSONObject(String(raw, Charsets.UTF_8))
-        val release = MobileRelease(j.getLong("versionCode"), j.getString("versionName"), j.getString("sha256").lowercase(), j.getString("file"))
-        require(release.code > 0 && release.hash.matches(Regex("[a-f0-9]{64}")) && release.file.matches(Regex("[a-zA-Z0-9_-]+[.]apk"))) { "Invalid update manifest" }
-        return release
+        return validateMobileRelease(j.get("versionCode"), j.getString("versionName"), j.getString("sha256"), j.getString("file"))
     } finally { c.disconnect() }
 }
 @Suppress("DEPRECATION")
@@ -72,7 +69,7 @@ private fun fetchApk(context: Context, base: String, release: MobileRelease): Fi
         val flags = PackageManager.GET_SIGNING_CERTIFICATES
         val installed = pm.getPackageInfo(context.packageName, flags)
         val candidate = pm.getPackageArchiveInfo(file.absolutePath, flags) ?: error("Invalid APK")
-        require(candidate.packageName == context.packageName && candidate.longVersionCode == release.code && candidate.longVersionCode > installed.longVersionCode) { "Wrong package or version" }
+        require(candidate.packageName == context.packageName && candidate.longVersionCode == release.code && candidate.versionName == release.name && release.newerThan(installed.longVersionCode)) { "Wrong package or version" }
         val current = installed.signingInfo?.apkContentsSigners?.map { digest(MessageDigest.getInstance("SHA-256").digest(it.toByteArray())) }?.toSet()
         val incoming = candidate.signingInfo?.apkContentsSigners?.map { digest(MessageDigest.getInstance("SHA-256").digest(it.toByteArray())) }?.toSet()
         require(!current.isNullOrEmpty() && current == incoming) { "APK signing key mismatch" }
@@ -86,6 +83,7 @@ fun MobileUpdateControl() {
     val prefs = remember { context.getSharedPreferences("mobile_updates", Context.MODE_PRIVATE) }
     var base by remember { mutableStateOf(prefs.getString("base", DEFAULT_UPDATE_BASE) ?: DEFAULT_UPDATE_BASE) }
     var dialog by remember { mutableStateOf(false) }
+    var advanced by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Version " + BuildConfig.VERSION_NAME) }
     var release by remember { mutableStateOf<MobileRelease?>(null) }
@@ -95,7 +93,7 @@ fun MobileUpdateControl() {
         release = null
         try {
             val result = withContext(Dispatchers.IO) { readRelease(base) }
-            if (result.code > BuildConfig.VERSION_CODE.toLong()) {
+            if (result.newerThan(BuildConfig.VERSION_CODE.toLong())) {
                 release = result
                 status = "Version " + result.name + " available"
             } else status = "Up to date"
@@ -110,11 +108,29 @@ fun MobileUpdateControl() {
         title = { Text("Chernobog updates") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(status)
-            OutlinedTextField(value = base, onValueChange = { base = it; release = null }, enabled = !busy, label = { Text("HTTPS update directory") }, singleLine = true)
-            TextButton(enabled = !busy, onClick = {
-                prefs.edit().putString("base", base).apply()
-                scope.launch { check() }
-            }) { Text("Save and check") }
+            Text("Installed ${BuildConfig.VERSION_NAME} · code ${BuildConfig.VERSION_CODE}")
+            TextButton(enabled = !busy, onClick = { scope.launch { check() } }) { Text("Check for updates") }
+            TextButton(enabled = !busy, onClick = { advanced = !advanced }) {
+                Text(if (advanced) "Hide test channel settings" else "Advanced test channel")
+            }
+            if (advanced) {
+                OutlinedTextField(value = base, onValueChange = { base = it; release = null }, enabled = !busy,
+                    label = { Text("HTTPS update directory") }, singleLine = true)
+                TextButton(enabled = !busy, onClick = {
+                    try {
+                        base = EndpointPolicy.normalize(base)
+                        prefs.edit().putString("base", base).apply()
+                        scope.launch { check() }
+                    } catch (_: IllegalArgumentException) {
+                        status = "Enter a valid HTTPS update directory."
+                    }
+                }) { Text("Save test channel and check") }
+                TextButton(enabled = !busy, onClick = {
+                    base = DEFAULT_UPDATE_BASE
+                    prefs.edit().remove("base").apply()
+                    scope.launch { check() }
+                }) { Text("Restore normal update channel") }
+            }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         } },
         confirmButton = {

@@ -30,8 +30,23 @@ PY
 previous_cert=$("$tools/apksigner" verify --print-certs "$previous_apk" | grep 'certificate SHA-256 digest:')
 [[ -n $previous_cert ]]
 
+candidate_args=()
+if [[ -n ${RENAISSANCE_CANDIDATE_CODE:-} ]]; then
+  : "${CONFIRMED_INSTALLED_VERSION_CODE:?Verify the physical device's installed numerical version code first}"
+  python3 - "$RENAISSANCE_CANDIDATE_CODE" "$CONFIRMED_INSTALLED_VERSION_CODE" "$PREVIOUS_OTA_MANIFEST" <<'PY_GATE'
+import json, sys
+
+candidate, installed = map(int, sys.argv[1:3])
+with open(sys.argv[3], encoding="utf-8") as manifest:
+    published = int(json.load(manifest)["versionCode"])
+if not 14 <= candidate <= 2147483647 or candidate <= max(installed, published):
+    raise SystemExit("Candidate must exceed both the installed and published Android version codes.")
+PY_GATE
+  candidate_args+=("-PrenaissanceCandidateCode=$RENAISSANCE_CANDIDATE_CODE")
+fi
+
 # Keep signing passwords out of Gradle and dependency subprocesses.
-env -u CHERNOBOG_ANDROID_KS_PASS -u CHERNOBOG_ANDROID_KEY_PASS bash ./gradlew --no-daemon testDebugUnitTest assembleRelease
+env -u CHERNOBOG_ANDROID_KS_PASS -u CHERNOBOG_ANDROID_KEY_PASS bash ./gradlew --no-daemon "${candidate_args[@]}" testDebugUnitTest assembleRelease
 unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
 test -f "$unsigned"
 mkdir -p "$STAGE_PARENT"
@@ -44,7 +59,7 @@ stage=$(mktemp -d "$STAGE_PARENT/release.XXXXXX")
 current_cert=$("$tools/apksigner" verify --print-certs "$stage/candidate.apk" | grep 'certificate SHA-256 digest:')
 [[ $current_cert = "$previous_cert" ]]
 "$tools/aapt" dump badging "$stage/candidate.apk" > "$stage/badging.txt"
-python3 - "$stage" "$PREVIOUS_OTA_MANIFEST" <<'PY'
+python3 - "$stage" "$PREVIOUS_OTA_MANIFEST" <<'PY_MANIFEST'
 from pathlib import Path
 import hashlib, json, re, sys
 
@@ -64,5 +79,5 @@ apk.rename(stage / filename)
     {"versionCode": code, "versionName": name, "sha256": digest, "file": filename},
     indent=2,
 ) + "\n")
-PY
+PY_MANIFEST
 printf 'Validated staging directory: %s\n' "$stage"

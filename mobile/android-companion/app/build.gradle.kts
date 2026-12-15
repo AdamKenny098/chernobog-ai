@@ -4,6 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val renaissanceCandidateCode = providers.gradleProperty("renaissanceCandidateCode").map { raw ->
+    raw.toIntOrNull()?.takeIf { it >= 14 }
+        ?: error("renaissanceCandidateCode must be an integer of at least 14.")
+}.orNull
+
 android {
     namespace = "ai.chernobog.companion"
     compileSdk = 37
@@ -12,8 +17,8 @@ android {
         applicationId = "ai.chernobog.companion"
         minSdk = 28
         targetSdk = 36
-        versionCode = 13
-        versionName = "3.1.0-rc.2"
+        versionCode = renaissanceCandidateCode ?: 13
+        versionName = if (renaissanceCandidateCode == null) "3.1.0-rc.2" else "3.2.0"
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
