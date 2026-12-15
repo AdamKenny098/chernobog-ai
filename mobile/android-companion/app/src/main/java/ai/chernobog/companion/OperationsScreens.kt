@@ -50,14 +50,14 @@ internal fun DataScreen(
 
 private data class ProjectView(
     val id: String, val name: String, val version: String?, val objective: String?,
-    val vault: String?, val lifecycle: String?, val nextAction: String?, val tasks: List<Pair<String, String?>>,
+    val vault: String?, val vaultProjectId: String?, val lifecycle: String?, val nextAction: String?, val tasks: List<Pair<String, String?>>,
 )
 
 private fun projects(snapshot: JSONObject) = snapshot.rows("projects").mapNotNull { item ->
     val id = item.text("id") ?: return@mapNotNull null
     ProjectView(
         id, item.text("name") ?: item.text("title") ?: id, item.text("version"), item.text("objective"),
-        item.optJSONObject("vaultLink").text("state"), item.text("lifecycle"), item.text("nextAction"),
+        item.optJSONObject("vaultLink").text("state"), item.optJSONObject("vaultLink").text("projectId"), item.text("lifecycle"), item.text("nextAction"),
         item.rows("cards").mapNotNull { card ->
             card.text("title")?.let { it to (card.text("details") ?: card.text("lane")) }
         },
@@ -65,7 +65,7 @@ private fun projects(snapshot: JSONObject) = snapshot.rows("projects").mapNotNul
 }
 
 @Composable
-internal fun RenaissanceWorkshop(openVault: () -> Unit) {
+internal fun RenaissanceWorkshop(openVault: (String?) -> Unit) {
     val api = rememberFeatureRequests()
     var edit by remember { mutableStateOf<WorkshopEdit?>(null) }
     var projectId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -105,7 +105,9 @@ internal fun RenaissanceWorkshop(openVault: () -> Unit) {
                 project.nextAction?.let { RenaissanceRow("Next action", it) }
                 project.vault?.let { Text("Vault link · $it", color = ChernobogMuted) }
                 TextButton(onClick = { edit = WorkshopEdit(snapshot, project.id, refresh) }) { Text("Edit project") }
-                TextButton(onClick = openVault) { Text("Open Vault") }
+                TextButton(onClick = { openVault(project.vaultProjectId) }) {
+                    Text(if (project.vaultProjectId == null) "Open Vault" else "Open linked collection")
+                }
                 TextButton(onClick = { projectId = null }) { Text("All projects") }
             }
             if (project.tasks.isNotEmpty()) item { Text("Work cards", style = MaterialTheme.typography.titleLarge) }

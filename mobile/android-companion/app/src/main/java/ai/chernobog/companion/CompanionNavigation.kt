@@ -37,6 +37,7 @@ private val primaryDestinations = listOf(
 fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerViewModel, companion: @Composable () -> Unit) {
     var history by rememberSaveable { mutableStateOf(arrayListOf(Destination.Home.name)) }
     val selected = Destination.valueOf(history.last())
+    var vaultTarget by rememberSaveable { mutableStateOf<String?>(null) }
     val stateHolder = rememberSaveableStateHolder()
     val state by model.state.collectAsState()
     val hasNetwork by ConnectivityReconnectObserver.hasNetwork.collectAsState()
@@ -133,13 +134,13 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
                         Destination.Home -> CommandCentre(navigate)
                         Destination.PhoneCore -> if (landscape) CyberdeckConversation(model, state) { navigate(Destination.System) }
                              else ConversationPanel(model, state) { navigate(Destination.System) }
-                        Destination.Vault -> VaultScreen { navigate(Destination.OwnerMemory) }
+                        Destination.Vault -> VaultScreen(vaultTarget, { vaultTarget = null }) { navigate(Destination.OwnerMemory) }
                         Destination.System -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion)
                         Destination.Character -> CharacterScreen { navigate(Destination.CharacterBrowser) }
                         Destination.CharacterBrowser -> LifeModule("Character", "View your existing character, progression, attributes and skills.", listOf("Character sheet" to "character-name", "Class and skills" to "life-class", "Attributes" to "life-attributes", "Achievements" to "life-achievements")) { back() }
                         Destination.Quests -> QuestScreen()
                         Destination.InnerCircle -> InnerCircleScreen { back() }
-                        Destination.Workshop -> RenaissanceWorkshop { navigate(Destination.Vault) }
+                        Destination.Workshop -> RenaissanceWorkshop { linked -> vaultTarget = linked; navigate(Destination.Vault) }
                         Destination.TradeHall -> RenaissanceTradeHall()
                         Destination.Cyberdeck -> CyberdeckPanel(state, navigate)
                         Destination.Guidance -> LifeModule("Overseer guidance", "Ask the Village Overseer about your current quests and progression.", listOf("Open quest guidance" to "life-overseer")) { back() }

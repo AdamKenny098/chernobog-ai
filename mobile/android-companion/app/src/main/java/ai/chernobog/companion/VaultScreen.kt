@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -13,13 +14,17 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 private data class VaultCollection(val id: String, val name: String)
-private data class VaultExcerpt(val title: String?, val body: String, val source: String?)
+private data class VaultExcerpt(
+    val title: String?, val body: String, val source: String?,
+    val id: String?, val revision: Long?, val category: String?, val excerptOnly: Boolean,
+)
 
 @Composable
-internal fun VaultScreen(openMemory: () -> Unit) {
+internal fun VaultScreen(targetProject: String?, onTargetConsumed: () -> Unit, openMemory: () -> Unit) {
     val api = rememberFeatureRequests()
     val scope = rememberCoroutineScope()
     var collections by remember { mutableStateOf(listOf<VaultCollection>()) }
+    var lastProject by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<VaultCollection?>(null) }
     var record by remember { mutableStateOf<VaultExcerpt?>(null) }
     var excerpts by remember { mutableStateOf<List<VaultExcerpt>?>(null) }
@@ -40,12 +45,24 @@ internal fun VaultScreen(openMemory: () -> Unit) {
                     collections = data.rows("projects").mapNotNull { item ->
                         item.text("id")?.let { VaultCollection(it, item.text("name") ?: it) }
                     }
-                } else {
-                    if (action == "select") selected = collection
-                    excerpts = (data.rows("records").ifEmpty { data.rows("snippets") }).mapNotNull { item ->
-                        val bodyText = item.text("text") ?: item.text("body") ?: item.text("excerpt")
-                        bodyText?.let { VaultExcerpt(item.text("title"), it, item.text("source")) }
+                    val requested = targetProject ?: lastProject
+                    onTargetConsumed()
+                    val match = collections.firstOrNull { it.id == requested }
+                    if (match != null) {
+                        val response = api.post("vault", JSONObject().put("action", "select").put("projectId", match.id))
+                        selected = match
+                        lastProject = match.id
+                        excerpts = vaultExcerpts(response)
+                    } else {
+                        lastProject = null
+                        if (targetProject != null) error = "The linked collection was not returned by the Vault."
                     }
+                } else {
+                    if (action == "select") {
+                        selected = collection
+                        lastProject = collection?.id
+                    }
+                    excerpts = vaultExcerpts(data)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -57,7 +74,7 @@ internal fun VaultScreen(openMemory: () -> Unit) {
     LaunchedEffect(Unit) { request("list") }
     BackHandler(enabled = selected != null || record != null) {
         if (record != null) record = null
-        else if (!busy) { selected = null; excerpts = null; error = null }
+        else if (!busy) { selected = null; lastProject = null; excerpts = null; error = null }
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -68,7 +85,10 @@ internal fun VaultScreen(openMemory: () -> Unit) {
         val excerpt = record
         if (excerpt != null) {
             item {
-                excerpt.source?.let { Text(it, color = ChernobogMuted) }
+                excerpt.source?.let { RenaissanceRow("Source", it) }
+                excerpt.id?.let { RenaissanceRow("Record ID", it, excerpt.revision?.let { revision -> "Revision " + revision }) }
+                excerpt.category?.let { RenaissanceRow("Category", it) }
+                if (excerpt.excerptOnly) Text("The Vault returned an excerpt.", color = ChernobogMuted)
                 Text(excerpt.body, style = MaterialTheme.typography.bodyLarge)
                 TextButton(onClick = { record = null }) { Text("Back to collection") }
             }
@@ -98,5 +118,16 @@ internal fun VaultScreen(openMemory: () -> Unit) {
                 item { RenaissanceFeedback("No records returned", "Browse this collection or try another search.") }
             }
         }
+    }
+}
+
+private fun vaultExcerpts(data: JSONObject): List<VaultExcerpt> {
+    val records = data.rows("records")
+    return (records.ifEmpty { data.rows("snippets") }).mapNotNull { item ->
+        val full = item.text("text") ?: item.text("body")
+        val content = full ?: item.text("excerpt") ?: return@mapNotNull null
+        VaultExcerpt(item.text("title"), content, item.text("source"),
+            item.text("id") ?: item.text("memoryId"), item.number("revision")?.toLong(),
+            item.text("category"), records.isEmpty() || full == null)
     }
 }
