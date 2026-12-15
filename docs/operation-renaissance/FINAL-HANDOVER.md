@@ -1,11 +1,33 @@
-# Renaissance development handover
+# Operation Renaissance final development handover
 
-Core and Mobile development is on `AdamKenny098/chernobog-ai`, branch `mobile/operation-renaissance-v3.2`, based on Phase II `8a4898733a1001be690673dbcb8224b398babc36`. The Village contract reference is `2c2c24ab69e49960fe1f9728d39496359f4e573a`. Use the exact branch commit supplied with a build for release review.
+Target release is **Chernobog Mobile 3.2.0**, application ID `ai.chernobog.companion`. The proposed version code is **14**, pending authoritative installed numerical evidence or explicit owner approval of another evidence standard. Northbound gateway and installed app identity stay compatible with the earlier pairing architecture.
 
-The owner authorised repository-side progression with Nitro verification deferred. The branch has the shared Compose theme and controls, typed navigation/history, shared gateway transport and dedicated module routes. Home, Overseer text, Vault, System, Character, Quest Log, Workshop, Trade Hall, Village, diagnostics and Cookbook are wired to the existing contracts. Reminders retain their existing scheduling and permission behavior. Inner Circle provides the existing Village Social Codex and Theo links pending a native API. Phone Core and Village conversations retain their distinct transports and foreground microphone restrictions. The generic renderer is inactive and preserved in source for parity comparison.
+## Source and compatibility
 
-Existing pairing storage, gateway identity, server progression rules, quest replay protection, Cookbook persistence, and paper-trading logic are preserved in source. See the [test report](TEST-REPORT.md) for the debug APK checksum, the unsigned release assembly and vital lint result, all 14 passing Android unit tests, backend regressions and isolated HTTP smoke evidence. The [visual review](VISUAL-REVIEW.md) contains browser-rendered fixture prototypes. Native screenshots, TalkBack, device performance and acceptance scoring remain open.
+| Repository | Branch | Compatible source |
+| --- | --- | --- |
+| `AdamKenny098/chernobog-ai` | `mobile/operation-renaissance-v3.2` | `f955e41033cd096fa3a51ec85dd6bf32ae375d03` |
+| `AdamKenny098/chernobog-village` | `integration/operation-renaissance-v3.2` | `653de0d0876451eb20bbf7d741d4cf36bc0e55db` |
 
-Android still reports 3.1.0-rc.2 / code 13 in source. Assign 3.2.0 and its release code after reading current Nitro and installed-device metadata. No Renaissance production signing result, physical-device acceptance or OTA rehearsal exists. Repository development did not change production services or the OTA manifest.
+The previous owner-verified Core and Village sources were `14795189af3ec33b40351b07f9848cb52b7747e6` and `2c2c24ab69e49960fe1f9728d39496359f4e573a`. Match the compatible source pair for staging and retain the baseline sources for rehearsal. The full module summary and precise remaining dependencies are in the [native contract register](API-GAP-REGISTER.md).
 
-The [release checklist](RELEASE-CHECKLIST.md) collects the open release gates and native-parity limitations. The [Nitro verification instructions](DEPLOYMENT.md) use the existing authorised connection when it becomes available. Production activation and OTA publication remain separately controlled by the product owner.
+## Specification traceability
+
+| Original Master sections | Source and implementation | Evidence |
+| --- | --- | --- |
+| 00–07, 20–23 | Compose theme, typed navigation/history, directory and one authenticated gateway. Existing Phone Core and Village browser compatibility. | [Design evidence](VISUAL-REVIEW.md), [navigation](NAVIGATION.md), owner/credential boundary tests. Native accessibility and performance remain open. |
+| 08–13 | Home summaries, paired Overseer and retained voice, Vault status/browse/search/citations, permanent owner progression, quest replay handling and native existing relationship boards. | Core/Village targeted tests and paired HTTP checks. See contract register for unavailable history and profile functionality. |
+| 14–19 | Revision-safe Workshop writes and linked Vault, paper-only trading metrics and controls, Village registry, real diagnostics and installed build code, Cookbook, existing reminders and OTA. | Paired HTTP write/CRUD tests, fixture paper-trading tests, Android checks, and the isolated OTA helper tests. Actual Nitro service integration and packaging identity remain separate. |
+| 24–32 | Version guard, compatible commits, build and test receipts, safe rehearsal tools and wireless physical acceptance. | [Test report](TEST-REPORT.md), [readiness checklist](RELEASE-CHECKLIST.md), [Nitro and S20 FE runbook](FINAL-CANDIDATE-RUNBOOK.md). |
+
+## Owner evidence and remaining verification
+
+The December 15 directive records restored Nitro SSH for the owner, active services, validated builds and isolated tests against the previous source pair, published OTA `3.0.0-rc.1` code 11, and an APK inventory max of 13. Published and previously staged APKs share the existing certificate `2221f420efc9cc5ce7ffd4124c2ab397151ccaafe11f30ba4ca3c1fc267c67ae`. Those facts are a compatibility baseline. On this workspace Nitro's established private SSH route remains unreachable.
+
+The proposed candidate workflow uses the existing Nitro SDK and JDK, the original signing identity and a verified installed numerical code. It stages the APK, checksum, manifest and badging outside the production web root. The remaining producer conventions for native APIs and all live, signed, physical and production-equivalent gates are tracked in the [release checklist](RELEASE-CHECKLIST.md). Production services, databases and the live OTA manifest were untouched by repository work.
+
+## Candidate-source build and test evidence
+
+The 17 Android JVM tests, 26 targeted Core tests and 46 Village tests passed. Both backend production builds and isolated paired HTTP checks passed. Debug and unsigned release APK assembly passed with the default `3.1.0-rc.2` metadata and version code 13. Full Android lint reported 0 errors, 35 warnings and 1 hint. The [test report](TEST-REPORT.md) records checksums, signing boundaries and the synthetic OTA and backup rehearsals.
+
+The [visual review](VISUAL-REVIEW.md) links the rendered fixture prototypes. Final Android screenshots and device performance measurements are pending. The release checklist records native contract gaps, physical acceptance and production-equivalent verification before an owner release decision.
