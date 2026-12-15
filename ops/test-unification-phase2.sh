@@ -27,6 +27,7 @@ authority_pid=$!
 (
   cd "$village"
   export VILLAGE_LIFE_DB="$stage/life.sqlite" VILLAGE_PROGRESSION_KEY="$key"
+  export VILLAGE_TRACKER_FILE="$stage/tracker.json" VILLAGE_TRACKER_KEY="$key"
   exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3320
 ) >"$stage/village.log" 2>&1 &
 village_pid=$!
@@ -37,6 +38,7 @@ village_pid=$!
   export CHERNOBOG_UNIFICATION_OVERSEER_ORIGIN=http://127.0.0.1:3330
   export CHERNOBOG_UNIFICATION_VILLAGE_ORIGIN=http://127.0.0.1:3320
   export CHERNOBOG_UNIFICATION_VILLAGE_PROGRESSION_TOKEN="$key"
+  export CHERNOBOG_UNIFICATION_VILLAGE_TOKEN="$key"
   export CHERNOBOG_UNIFICATION_COOKBOOK_FILE="$stage/cookbook.sqlite"
   export CHERNOBOG_UNIFICATION_REGISTRY_FILE="$stage/registry.json"
   exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3300
@@ -55,7 +57,7 @@ done
 python3 - "$stage" <<'PY'
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
-import json, pathlib, sys
+import json, os, pathlib, sys, uuid
 stage = pathlib.Path(sys.argv[1])
 token = json.loads((stage / "device.json").read_text())["token"]
 def request(path, method="GET", body=None, authenticated=True, expected=200):
@@ -87,5 +89,27 @@ assert request(path)["title"] == "Soup"
 assert request(path, "PUT", dict(recipe, title="Stock"))["title"] == "Stock"
 request(path, "DELETE")
 assert request("cookbook")["recipes"] == []
+if os.environ.get("RENAISSANCE_NATIVE_SMOKE") == "1":
+    progress = request("progression")
+    assert progress["characterId"] == initial["characterId"]
+    assert any(item["earned"] for item in progress["achievements"])
+    assert any(event["id"] == quest["id"] for event in progress["chronicle"]["events"])
+    assert request("relationships", authenticated=False, expected=401) is None
+    assert request("relationships")["entries"] == []
+    entry = {"action": "create", "board": "companion", "entryId": str(uuid.uuid4()),
+             "title": "Isolated goal", "detail": ""}
+    assert request("relationships", "POST", entry)["entries"][0]["entry_id"] == entry["entryId"]
+    status = {"action": "status", "board": entry["board"], "entryId": entry["entryId"]}
+    assert request("relationships", "POST", dict(status, entryAction="complete"))["entries"][0]["completed"] == 1
+    request("relationships", "POST", dict(status, entryAction="delete"), expected=400)
+    assert request("relationships", "POST", dict(status, entryAction="delete", confirmDelete="yes"))["entries"] == []
+    board = request("tracker")
+    project = {"id": str(uuid.uuid4()), "name": "Fixture", "kind": "Project", "version": "",
+               "objective": "Verify writes", "highlight": "", "implemented": "", "cards": []}
+    submitted = dict(board, projects=[project])
+    assert request("tracker", "PUT", submitted)["projects"][0]["name"] == "Fixture"
+    request("tracker", "PUT", submitted, expected=409)
+    assert request("tracker")["projects"][0]["name"] == "Fixture"
+    print("Native relationship confirmation/privacy boundary and Tracker revision fixture passed.")
 print("Paired authority, native progression rules, diagnostics, Overseer status and Cookbook CRUD passed over HTTP.")
 PY
