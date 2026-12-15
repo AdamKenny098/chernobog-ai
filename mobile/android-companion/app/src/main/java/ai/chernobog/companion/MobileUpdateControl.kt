@@ -37,8 +37,7 @@ private fun request(url: String): HttpsURLConnection {
 private fun readRelease(base: String): MobileRelease {
     val c = request(EndpointPolicy.normalize(base) + "/latest.json")
     try {
-        val raw = c.inputStream.use { it.readNBytes(16385) }
-        require(raw.size <= 16384) { "Update manifest too large" }
+        val raw = c.inputStream.use(::readMobileManifestBytes)
         val j = JSONObject(String(raw, Charsets.UTF_8))
         return validateMobileRelease(j.get("versionCode"), j.getString("versionName"), j.getString("sha256"), j.getString("file"))
     } finally { c.disconnect() }
@@ -82,6 +81,7 @@ fun MobileUpdateControl() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("mobile_updates", Context.MODE_PRIVATE) }
     var base by remember { mutableStateOf(prefs.getString("base", DEFAULT_UPDATE_BASE) ?: DEFAULT_UPDATE_BASE) }
+    var draftBase by remember { mutableStateOf(base) }
     var dialog by remember { mutableStateOf(false) }
     var advanced by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -114,11 +114,12 @@ fun MobileUpdateControl() {
                 Text(if (advanced) "Hide test channel settings" else "Advanced test channel")
             }
             if (advanced) {
-                OutlinedTextField(value = base, onValueChange = { base = it; release = null }, enabled = !busy,
+                OutlinedTextField(value = draftBase, onValueChange = { draftBase = it }, enabled = !busy,
                     label = { Text("HTTPS update directory") }, singleLine = true)
                 TextButton(enabled = !busy, onClick = {
                     try {
-                        base = EndpointPolicy.normalize(base)
+                        base = EndpointPolicy.normalize(draftBase)
+                        draftBase = base
                         prefs.edit().putString("base", base).apply()
                         scope.launch { check() }
                     } catch (_: IllegalArgumentException) {
@@ -127,6 +128,7 @@ fun MobileUpdateControl() {
                 }) { Text("Save test channel and check") }
                 TextButton(enabled = !busy, onClick = {
                     base = DEFAULT_UPDATE_BASE
+                    draftBase = base
                     prefs.edit().remove("base").apply()
                     scope.launch { check() }
                 }) { Text("Restore normal update channel") }

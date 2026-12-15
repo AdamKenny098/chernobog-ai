@@ -31,4 +31,12 @@ class UpdateManifestRulesTest {
             validateMobileRelease(14, "3.2.0", "badhash", "candidate.apk")
         }
     }
+    @Test
+    fun boundedReaderAcceptsTheLimitAndRejectsOversize() {
+        val exact = ByteArray(16_384) { 1 }
+        assertArrayEquals(exact, readMobileManifestBytes(exact.inputStream()))
+        assertThrows(IllegalArgumentException::class.java) {
+            readMobileManifestBytes(ByteArray(16_385).inputStream())
+        }
+    }
 }
