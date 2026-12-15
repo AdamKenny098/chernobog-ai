@@ -1,6 +1,8 @@
 package ai.chernobog.companion
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,7 +17,13 @@ internal fun DiagnosticsScreen(openOverseer: () -> Unit) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var issuesOnly by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = selected != null) { selected = null }
-    DataScreen("Host Diagnostics", "diagnostics", "Nitro host observations") { sample ->
+    val context = LocalContext.current
+    @Suppress("DEPRECATION")
+    val installed = remember(context) { context.packageManager.getPackageInfo(context.packageName, 0) }
+    Column {
+    RenaissanceRow("Installed application", installed.versionName ?: "Unknown", "Code " + installed.longVersionCode)
+    MobileUpdateControl()
+    DataScreen("Host Diagnostics", "diagnostics", "Nitro host observations") { sample, _ ->
         val observed = sample.optJSONObject("services")
         val services = listOf("system", "user").flatMap { scope ->
             observed.rows(scope).mapNotNull { row ->
@@ -39,6 +47,7 @@ internal fun DiagnosticsScreen(openOverseer: () -> Unit) {
             TextButton(onClick = { selected = null }) { Text("All services") }
         } else {
             item {
+                sample.number("gatewayVersion")?.let { RenaissanceRow("Gateway API", "Version " + it.toInt()) }
                 sample.text("capturedAt")?.let { Text("Observed $it", color = ChernobogMuted) }
                 val host = sample.optJSONObject("host")
                 val disk = host?.optJSONObject("storage")
@@ -95,6 +104,7 @@ internal fun DiagnosticsScreen(openOverseer: () -> Unit) {
                 receipts.forEach { RenaissanceRow(it.text("service") ?: "Backup", it.text("checkedAt"), it.text("integrity")) }
             }
         }
+    }
     }
 }
 

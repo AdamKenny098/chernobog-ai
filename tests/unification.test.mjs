@@ -79,3 +79,32 @@ test('diagnostics persists a structured sample without upstream credentials', as
   assert.ok(data.host.memoryTotalBytes > 0);
   assert.equal(JSON.parse(await readFile(file, 'utf8')).capturedAt, data.capturedAt);
 });
+
+test('owner tracker writes preserve the board revision and upstream conflict without exposing credentials', async t => {
+  const calls = [];
+  let upstreamStatus = 200;
+  const server = createServer(async (incoming, outgoing) => {
+    const chunks = [];
+    for await (const chunk of incoming) chunks.push(chunk);
+    calls.push([incoming.method, incoming.url, incoming.headers.authorization, JSON.parse(Buffer.concat(chunks))]);
+    outgoing.writeHead(upstreamStatus, { 'content-type': 'application/json' }).end(
+      JSON.stringify(upstreamStatus === 200 ? { revision: 8, projects: [] } : { message: 'private upstream detail' }),
+    );
+  }).listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const options = { ...env, CHERNOBOG_UNIFICATION_VILLAGE_ORIGIN: 'http://127.0.0.1:' + server.address().port,
+    CHERNOBOG_UNIFICATION_VILLAGE_TOKEN: 'tracker-server-only' };
+  const board = { revision: 7, projects: [] };
+  assert.equal((await request('tracker', 'PUT', board, options, () => ({ deviceId: 'other' }))).status, 403);
+  assert.equal((await request('tracker', 'PUT', board, options, () => null)).status, 401);
+  assert.equal((await request('tracker/extra', 'PUT', board, options)).status, 404);
+  assert.equal((await request('tracker', 'POST', board, options)).status, 405);
+  assert.equal(calls.length, 0);
+  assert.deepEqual(await (await request('tracker', 'PUT', board, options)).json(), { ok: true, data: { revision: 8, projects: [] } });
+  assert.deepEqual(calls, [['PUT', '/api/project-tracker', 'Bearer tracker-server-only', board]]);
+  upstreamStatus = 409;
+  const conflict = await request('tracker', 'PUT', board, options);
+  assert.equal(conflict.status, 409);
+  assert.deepEqual(await conflict.json(), { ok: false, error: 'tracker_conflict' });
+});

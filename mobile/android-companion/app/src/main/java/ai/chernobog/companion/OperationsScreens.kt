@@ -26,7 +26,7 @@ internal fun DataScreen(
     title: String,
     path: String,
     subtitle: String? = null,
-    draw: LazyListScope.(JSONObject) -> Unit,
+    draw: LazyListScope.(JSONObject, () -> Unit) -> Unit,
 ) {
     val api = rememberFeatureRequests()
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -42,7 +42,7 @@ internal fun DataScreen(
                 item {
                     TextButton(onClick = refresh, modifier = Modifier.heightIn(min = 48.dp)) { Text("Refresh") }
                 }
-                draw(snapshot)
+                draw(snapshot, refresh)
             }
         }
     }
@@ -66,13 +66,25 @@ private fun projects(snapshot: JSONObject) = snapshot.rows("projects").mapNotNul
 
 @Composable
 internal fun RenaissanceWorkshop(openVault: () -> Unit) {
+    val api = rememberFeatureRequests()
+    var edit by remember { mutableStateOf<WorkshopEdit?>(null) }
     var projectId by rememberSaveable { mutableStateOf<String?>(null) }
     var lifecycle by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = projectId != null) { projectId = null }
-    DataScreen("Workshop", "tracker", "Project Tracker") { snapshot ->
+    DataScreen("Workshop", "tracker", "Project Tracker") { snapshot, refresh ->
         val projects = projects(snapshot)
         val project = projects.firstOrNull { it.id == projectId }
+        item {
+            edit?.let { active ->
+                WorkshopEditor(active, api, onDismiss = { edit = null }, onSaved = { id ->
+                    edit = null
+                    projectId = id
+                    refresh()
+                })
+            }
+        }
         if (project == null) {
+            item { OutlinedButton(onClick = { edit = WorkshopEdit(snapshot, null) }) { Text("New project") } }
             val states = projects.mapNotNull { it.lifecycle }.distinct().sorted()
             if (states.isNotEmpty()) item {
                 Column {
@@ -94,6 +106,7 @@ internal fun RenaissanceWorkshop(openVault: () -> Unit) {
                 project.objective?.let { Text(it) }
                 project.nextAction?.let { RenaissanceRow("Next action", it) }
                 project.vault?.let { Text("Vault link · $it", color = ChernobogMuted) }
+                TextButton(onClick = { edit = WorkshopEdit(snapshot, project.id) }) { Text("Edit project") }
                 TextButton(onClick = openVault) { Text("Open Vault") }
                 TextButton(onClick = { projectId = null }) { Text("All projects") }
             }
@@ -113,7 +126,7 @@ private fun euros(amount: Double?): String = amount?.let {
 internal fun RenaissanceTradeHall() {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = selected != null) { selected = null }
-    DataScreen("Trade Hall", "trade", "Paper trading · virtual capital") { snapshot ->
+    DataScreen("Trade Hall", "trade", "Paper trading · virtual capital") { snapshot, _ ->
         val traders = snapshot.rows("traders").mapNotNull { row ->
             row.text("id")?.let { TraderView(it, row.text("name") ?: it, row.text("strategy"), row.text("state")) }
         }
@@ -158,7 +171,7 @@ private data class VillageAgent(val name: String, val role: String?, val distric
 internal fun RenaissanceVillage() {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = selected != null) { selected = null }
-    DataScreen("Village", "village", "Districts and agents") { snapshot ->
+    DataScreen("Village", "village", "Districts and agents") { snapshot, _ ->
         val native = snapshot.optJSONObject("registry").rows("agents").mapNotNull { row ->
             val manifest = row.optJSONObject("manifest") ?: return@mapNotNull null
             manifest.text("name")?.let {

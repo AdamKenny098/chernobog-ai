@@ -7,7 +7,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 internal class GatewayFailure(val reason: Reason, message: String) : IllegalStateException(message) {
-    enum class Reason { Pairing, Permission, Rejected, Missing, RateLimited, Service }
+    enum class Reason { Pairing, Permission, Rejected, Conflict, Missing, RateLimited, Service }
 }
 
 internal suspend fun gateway(store: SecureCredentialStore, path: String, method: String, body: JSONObject?) =
@@ -32,6 +32,7 @@ internal suspend fun gateway(store: SecureCredentialStore, path: String, method:
                 401 -> throw GatewayFailure(GatewayFailure.Reason.Pairing, "Pairing expired. Reconnect in System.")
                 403 -> throw GatewayFailure(GatewayFailure.Reason.Permission, "This paired device needs owner access on Nitro.")
                 400 -> throw GatewayFailure(GatewayFailure.Reason.Rejected, "The module rejected that action. Check the values or refresh and try again.")
+                409 -> throw GatewayFailure(GatewayFailure.Reason.Conflict, "The board changed. Close the editor and refresh before applying your changes.")
                 404 -> throw GatewayFailure(GatewayFailure.Reason.Missing, "This module or record is unavailable.")
                 429 -> throw GatewayFailure(GatewayFailure.Reason.RateLimited, "Too many requests. Try again in a minute.")
                 else -> throw GatewayFailure(GatewayFailure.Reason.Service, "The module could not complete the request.")
