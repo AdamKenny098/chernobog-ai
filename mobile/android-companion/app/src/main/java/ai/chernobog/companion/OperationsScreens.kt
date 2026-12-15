@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.time.Instant
@@ -126,8 +128,42 @@ private fun euros(amount: Double?): String = amount?.let {
 internal fun RenaissanceTradeHall() {
     val api = rememberFeatureRequests()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var control by remember { mutableStateOf<Pair<Boolean, () -> Unit>?>(null) }
+    val scope = rememberCoroutineScope()
+    var controlBusy by remember { mutableStateOf(false) }
+    var controlError by remember { mutableStateOf<String?>(null) }
+    control?.let { (paused, refresh) ->
+        val label = if (paused) "Pause paper trading" else "Resume paper trading"
+        AlertDialog(
+            onDismissRequest = { if (!controlBusy) control = null },
+            title = { Text(label + "?") },
+            text = { Text(controlError ?: "This changes the Trade Hall control for all paper traders.") },
+            confirmButton = {
+                Button(enabled = !controlBusy, onClick = {
+                    controlBusy = true
+                    controlError = null
+                    scope.launch {
+                        try {
+                            val result = api.post("trade-details", JSONObject().put("action", "control")
+                                .put("confirm", true).put("paused", paused))
+                            check(result.optBoolean("paperOnly") && result.has("paused") && result.optBoolean("paused") == paused) {
+                                "Trade Hall did not confirm the requested state."
+                            }
+                            control = null
+                            refresh()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            controlError = featureMessage(failure)
+                        } finally { controlBusy = false }
+                    }
+                }) { Text(label) }
+            },
+            dismissButton = { TextButton(enabled = !controlBusy, onClick = { control = null }) { Text("Cancel") } },
+        )
+    }
     BackHandler(enabled = selected != null) { selected = null }
-    DataScreen("Trade Hall", "trade", "Paper trading · virtual capital") { snapshot, _ ->
+    DataScreen("Trade Hall", "trade", "Paper trading · virtual capital") { snapshot, refresh ->
         val traders = snapshot.rows("traders").mapNotNull { row ->
             row.text("id")?.let { TraderView(it, row.text("name") ?: it, row.text("strategy"), row.text("state")) }
         }
@@ -148,7 +184,17 @@ internal fun RenaissanceTradeHall() {
                         detail.number("fills")?.let { RenaissanceRow("Reported fills", it.toInt().toString()) }
                     }
                 }
-                Text("Transaction history and controls need a supported Trade Hall contract.", color = ChernobogMuted)
+                Text("Recent paper ledger", style = MaterialTheme.typography.titleMedium)
+                FeatureContent({ api.post("trade-details", JSONObject().put("action", "history").put("traderId", trader.id)) }) { report, _ ->
+                    val rows = if (report.optBoolean("paperOnly")) report.rows("entries") else emptyList()
+                    if (rows.isEmpty()) Text("No ledger entries returned.", color = ChernobogMuted)
+                    rows.forEach { row ->
+                        val time = row.number("timestamp")?.toLong()?.let { seconds ->
+                            runCatching { Instant.ofEpochSecond(seconds).toString() }.getOrNull()
+                        }
+                        RenaissanceRow(row.text("kind") ?: "Ledger entry", time, row.text("symbol"))
+                    }
+                }
                 TextButton(onClick = { selected = null }) { Text("All traders") }
             }
         } else {
@@ -169,6 +215,11 @@ internal fun RenaissanceTradeHall() {
                     runCatching { DateTimeFormatter.ofPattern("d MMM HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochSecond(seconds)) }.getOrNull()
                 }
                 RenaissanceRow("Trading state", time?.let { "Observed $it" }, state)
+                if (state == "Paused" || state == "Active") {
+                    OutlinedButton(onClick = { controlError = null; control = (state == "Active") to refresh }) {
+                        Text(if (state == "Active") "Pause paper trading" else "Resume paper trading")
+                    }
+                }
                 snapshot.number("population")?.let { Text("${it.toInt()} traders", style = MaterialTheme.typography.titleMedium) }
             }
             items(traders, key = { it.id }) { row ->

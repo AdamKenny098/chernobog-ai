@@ -126,10 +126,12 @@ test('relationship and Trade Hall detail routes use the fixed authenticated Vill
     assert.equal((await request(route, 'GET', undefined, keys)).status, 200);
   }
   assert.equal((await request('relationships', 'POST', { action: 'status' }, keys)).status, 200);
-  assert.equal((await request('trade-details', 'POST', {}, keys)).status, 405);
+  assert.equal((await request('trade-details', 'DELETE', undefined, keys)).status, 405);
+  assert.equal((await request('trade-details', 'POST', { action: 'control', confirm: true, paused: true }, keys)).status, 200);
   assert.deepEqual(calls, [
     ['GET', '/api/relationships', 'Bearer village-server-only'],
     ['GET', '/api/trade-hall/operator', 'Bearer village-server-only'],
     ['POST', '/api/relationships', 'Bearer village-server-only'],
+    ['POST', '/api/trade-hall/operator', 'Bearer village-server-only'],
   ]);
 });
