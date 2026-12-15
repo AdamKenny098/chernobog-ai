@@ -32,7 +32,7 @@ previous_cert=$("$tools/apksigner" verify --print-certs "$previous_apk" | grep '
 
 candidate_args=()
 if [[ -n ${RENAISSANCE_CANDIDATE_CODE:-} ]]; then
-  : "${CONFIRMED_INSTALLED_VERSION_CODE:?Verify the physical device's installed numerical version code first}"
+  : "${CONFIRMED_INSTALLED_VERSION_CODE:?Verify the installed numerical version code on the physical device first}"
   python3 - "$RENAISSANCE_CANDIDATE_CODE" "$CONFIRMED_INSTALLED_VERSION_CODE" "$PREVIOUS_OTA_MANIFEST" <<'PY_GATE'
 import json, sys
 
