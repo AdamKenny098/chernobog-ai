@@ -61,7 +61,7 @@ current_cert=$("$tools/apksigner" verify --print-certs "$stage/candidate.apk" | 
 "$tools/aapt" dump badging "$stage/candidate.apk" > "$stage/badging.txt"
 python3 - "$stage" "$PREVIOUS_OTA_MANIFEST" <<'PY_MANIFEST'
 from pathlib import Path
-import hashlib, json, re, sys
+import hashlib, json, os, re, sys
 
 stage = Path(sys.argv[1])
 previous = json.loads(Path(sys.argv[2]).read_text())
@@ -70,6 +70,9 @@ package = re.search(r"^package: name='ai\.chernobog\.companion' versionCode='(\d
 assert package, "Wrong application ID or missing package metadata"
 code, name = int(package[1]), package[2]
 assert code > int(previous["versionCode"]), "Version code must increase"
+requested = os.environ.get("RENAISSANCE_CANDIDATE_CODE")
+if requested:
+    assert code == int(requested) and name == "3.2.0", "Unexpected Renaissance package version"
 filename = f"chernobog-mobile-{code}.apk"
 apk = stage / "candidate.apk"
 with apk.open("rb") as data:

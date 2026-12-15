@@ -85,7 +85,7 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                     )
-                    if (selected != Destination.System) MobileUpdateControl()
+                    if (selected != Destination.System && selected != Destination.Diagnostics) MobileUpdateControl()
                 }
                 if (hasNetwork == false) {
                     Surface(color = ChernobogCharcoal) {

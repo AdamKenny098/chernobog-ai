@@ -1,7 +1,6 @@
 package ai.chernobog.companion
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -15,24 +14,25 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun CommandCentre(navigate: (Destination) -> Unit) {
     val api = rememberFeatureRequests()
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item {
+        Column {
             RenaissanceHeading("Command Centre", LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM")))
             Button(
                 onClick = { navigate(Destination.Overseer) },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp),
             ) { Text("Open Overseer") }
         }
-        item {
+        Column {
             FeatureContent({ api.get("progression") }) { profile, _ ->
                 val level = profile.number("level")?.toInt()
                 val earned = profile.number("levelXp")
                 val required = profile.number("nextLevelXp")
-                val description = profile.text("className") ?: "Class unselected"
+                val owner = profile.text("characterId")
+                val role = profile.text("className") ?: "Class unselected"
+                val description = if (owner == null) role else "Village owner · " + role
                 RenaissanceRow(level?.let { "Level $it" } ?: "Character", description, onOpen = { navigate(Destination.Character) })
                 if (earned != null && required != null && required > 0) {
                     RenaissanceProgress("${earned.toInt()} / ${required.toInt()} XP", (earned / required).toFloat())
@@ -45,7 +45,7 @@ internal fun CommandCentre(navigate: (Destination) -> Unit) {
                 )
             }
         }
-        item {
+        Column {
             Text("Operations", style = MaterialTheme.typography.titleLarge)
             FeatureContent({ api.get("tracker") }) { tracker, _ ->
                 val projects = tracker.optJSONArray("projects")
@@ -64,7 +64,7 @@ internal fun CommandCentre(navigate: (Destination) -> Unit) {
             TextButton(onClick = { navigate(Destination.Diagnostics) }) { Text("Open Host Diagnostics") }
             RenaissanceRow("Reminders", onOpen = { navigate(Destination.Reminders) })
         }
-        item {
+        Column {
             RenaissanceRow("Vault", onOpen = { navigate(Destination.Vault) })
             RenaissanceRow("All modules", onOpen = { navigate(Destination.Modules) })
         }
