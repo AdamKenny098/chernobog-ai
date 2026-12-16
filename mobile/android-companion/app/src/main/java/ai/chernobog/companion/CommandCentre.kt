@@ -51,15 +51,34 @@ internal fun CommandCentre(navigate: (Destination) -> Unit) {
                 val projects = tracker.optJSONArray("projects")
                 RenaissanceRow("Workshop", projects?.let { "${it.length()} projects reported" }, onOpen = { navigate(Destination.Workshop) })
             }
-            FeatureContent({ api.get("diagnostics") }) { sample, _ ->
-                val warnings = sample.optJSONArray("warnings")?.length()
-                val status = when {
-                    warnings == null -> "Warning status unavailable"
-                    warnings == 0 -> "No warnings observed"
-                    warnings == 1 -> "One warning reported"
-                    else -> "$warnings warnings reported"
+            FeatureContent({
+                try {
+                    val sample = api.get("companion-health")
+                    val observedAt = sample.text("observedAt")
+                    HomeObservation(
+                        reportedStatus = sample.text("status") ?: "unknown",
+                        observedAt = observedAt,
+                        freshnessSeconds = sample.number("freshnessSeconds")?.toLong(),
+                    )
+                } catch (failure: GatewayFailure) {
+                    if (failure.reason != GatewayFailure.Reason.Missing) throw failure
+                    val sample = api.get("diagnostics")
+                    HomeObservation(
+                        reportedStatus = if (sample.rows("warnings").isEmpty()) "unknown" else "degraded",
+                        observedAt = sample.text("capturedAt"),
+                        freshnessSeconds = 120,
+                    )
                 }
-                RenaissanceRow("Nitro host", status)
+            }) { observation, refresh ->
+                var now by remember(observation) { mutableLongStateOf(System.currentTimeMillis()) }
+                LaunchedEffect(observation) {
+                    while (true) {
+                        kotlinx.coroutines.delay(30_000)
+                        now = System.currentTimeMillis()
+                    }
+                }
+                RenaissanceRow("Nitro host", observation.label(now))
+                TextButton(onClick = refresh) { Text("Refresh health") }
             }
             TextButton(onClick = { navigate(Destination.Diagnostics) }) { Text("Open Host Diagnostics") }
             RenaissanceRow("Reminders", onOpen = { navigate(Destination.Reminders) })
