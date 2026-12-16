@@ -4,10 +4,10 @@
 | --- | --- | --- |
 | 0 Baseline | Documented | Renaissance revision pinned and branch created. Revalidate Nitro deployment receipt, installed code, signing and actual backups. |
 | I Framework | In review | Raider Crimson tokens, three-tab navigation and four visual concepts. Await approval of material layout and illustration choices. Android build verification is tracked in the regression report. |
-| II Home | Backend foundation | Owner-scoped, fresh health and incident observations. Final Home, orb, conversation gestures, greeting and real actionable notifications depend on visual implementation and Android verification. |
+| II Home | Backend foundation | Owner-scoped health and incident observations, with freshness-aware reading and old-gateway fallback in the current Home. Final Home, orb, conversation gestures, greeting and real actionable notifications depend on visual implementation and Android verification. |
 | III Overseer | Backend foundation | Opt-in searchable Phone Core archive imports surviving legacy data. Paired history and transport merge, archive UX, attachments, foreground voice, transcripts, minimisation and proactive communication remain open. |
 | IV Modules | Pending | Current routes retained. Launcher art, arrangement, accessibility and counters remain open. |
 | V System | Backend foundation | Authenticated bounded history with current samples and optional Network NIC counters. Graphs, periodic sampling, categories, release management and evaluation remain open. |
 | VI Authority and recovery | Isolated foundation | Durable policy, disjoint owner/agent principals, exact approvals, concurrency, revocation, district suspension and safe mode tested with fixtures. Protection of all mutation paths, incident lifecycle and adapters remain open. |
-| VII Regression | Partial | Contract and fixture tests pass. Android workflow, Nitro, live authentication, data migration and broader physical acceptance remain open. |
+| VII Regression | Partial | Contract, standalone JVM and fixture tests pass. See [test evidence](REGRESSION-TEST-REPORT.md). Full Android workflow, Nitro, live authentication, data migration and broader physical acceptance remain open. |
 | VIII Release | Pending | Inventory, signing, staged wireless install and production owner approval required. |
