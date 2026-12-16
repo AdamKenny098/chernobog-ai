@@ -36,12 +36,17 @@ private val primaryItems = primaryDestinations.map { destination ->
 }
 
 @Composable
-fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerViewModel, companion: @Composable () -> Unit) {
+fun CompanionNavigation(
+    model: ConversationViewModel,
+    overseer: VillageOverseerViewModel,
+    pairedDeviceId: String?,
+    companion: @Composable () -> Unit,
+) {
     var history by rememberSaveable { mutableStateOf(arrayListOf(Destination.Home.name)) }
     val selected = Destination.valueOf(history.last())
     var vaultTarget by rememberSaveable { mutableStateOf<String?>(null) }
     val stateHolder = rememberSaveableStateHolder()
-    val overseerConversation = remember { OverseerConversation() }
+    val overseerConversation = remember(pairedDeviceId) { OverseerConversation() }
     val overseerScope = rememberCoroutineScope()
     val context = LocalContext.current
     var voicePermissionPending by rememberSaveable { mutableStateOf(false) }

@@ -54,7 +54,7 @@ class MainActivity :
                 conversationModel = conversation
                 val overseer: VillageOverseerViewModel = viewModel()
                 villageModel = overseer
-                CompanionNavigation(conversation, overseer) {
+                CompanionNavigation(conversation, overseer, state.deviceId) {
                     CompanionScreen(
                     state =
                         state,

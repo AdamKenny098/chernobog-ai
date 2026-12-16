@@ -25,6 +25,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -80,12 +82,15 @@ internal fun ModuleDirectory(navigate: (Destination) -> Unit) {
         }
         if (arranging && selectedModule != null) {
             val position = order.indexOf(selectedModule.destination)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { move(selectedModule.destination, position - 1) }, enabled = position > 0) {
-                    Text("Move earlier")
-                }
-                TextButton(onClick = { move(selectedModule.destination, position + 1) }, enabled = position in 0 until order.lastIndex) {
-                    Text("Move later")
+            Column {
+                Text(selectedModule.label, style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { move(selectedModule.destination, position - 1) }, enabled = position > 0) {
+                        Text("Move earlier")
+                    }
+                    TextButton(onClick = { move(selectedModule.destination, position + 1) }, enabled = position in 0 until order.lastIndex) {
+                        Text("Move later")
+                    }
                 }
             }
         }
@@ -146,7 +151,7 @@ private fun LauncherTile(module: LauncherModule, highlighted: Boolean, onOpen: (
         Modifier.fillMaxWidth().combinedClickable(
             onClick = onOpen, role = Role.Button, onLongClick = onArrange,
             onLongClickLabel = if (onArrange == null) null else "Arrange modules",
-        ).padding(vertical = 4.dp),
+        ).semantics { selected = highlighted }.padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
