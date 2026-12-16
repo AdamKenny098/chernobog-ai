@@ -3,7 +3,7 @@ package ai.chernobog.companion
 internal enum class Destination {
     Home, PhoneCore, Vault, System, Character, Quests, InnerCircle, Workshop, TradeHall,
     Cyberdeck, Guidance, Reminders, Overseer, Village, Diagnostics, Cookbook, VillageConversation,
-    OwnerMemory, CharacterBrowser, Modules,
+    OwnerMemory, CharacterBrowser, Modules, ConversationArchive,
 }
 
 internal fun openDestination(history: List<String>, destination: Destination): ArrayList<String> {

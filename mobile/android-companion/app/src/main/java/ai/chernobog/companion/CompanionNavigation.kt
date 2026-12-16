@@ -41,6 +41,8 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
     val selected = Destination.valueOf(history.last())
     var vaultTarget by rememberSaveable { mutableStateOf<String?>(null) }
     val stateHolder = rememberSaveableStateHolder()
+    val overseerConversation = remember { OverseerConversation() }
+    val overseerScope = rememberCoroutineScope()
     val context = LocalContext.current
     var voicePermissionPending by rememberSaveable { mutableStateOf(false) }
     val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -172,7 +174,12 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
                         Destination.Cyberdeck -> CyberdeckPanel(state, navigate)
                         Destination.Guidance -> LifeModule("Overseer guidance", "Ask the Village Overseer about your current quests and progression.", listOf("Open quest guidance" to "life-overseer")) { back() }
                         Destination.Reminders -> ReminderControlPanel { back() }
-                        Destination.Overseer -> OverseerScreen({ navigate(Destination.PhoneCore) }, { navigate(Destination.VillageConversation) }, { navigate(Destination.Guidance) })
+                        Destination.Overseer -> OverseerScreen(
+                            overseerConversation, overseerScope, ::openVoice, { navigate(Destination.ConversationArchive) },
+                            { navigate(Destination.PhoneCore) }, { navigate(Destination.VillageConversation) },
+                            { navigate(Destination.Guidance) },
+                        )
+                        Destination.ConversationArchive -> PhoneArchiveScreen(model, ::back)
                         Destination.Village -> RenaissanceVillage()
                         Destination.Diagnostics -> DiagnosticsScreen { navigate(Destination.Overseer) }
                         Destination.Cookbook -> CookbookScreen()

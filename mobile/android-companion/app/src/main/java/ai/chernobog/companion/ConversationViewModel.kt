@@ -40,6 +40,7 @@ class ConversationViewModel(application: Application) : AndroidViewModel(applica
     private val credentials = SecureCredentialStore(application)
     private val client = ConversationClient()
     private val speechClient = ConversationClient()
+    private val archiveClient = ConversationClient()
     private val voiceCapture = ContinuousVoiceCapture(application)
     private var turnJob: Job? = null
     private var turnEpoch = 0
@@ -102,6 +103,15 @@ class ConversationViewModel(application: Application) : AndroidViewModel(applica
         if (mutable.value.busy || mutable.value.recording || mutable.value.draft.isBlank()) return
         turn(mutable.value.draft.trim(), null)
     }
+
+    internal suspend fun readArchive(route: String): JSONObject {
+        val credential = token
+        check(credential.isNotBlank()) { "Connect Phone Core in System to read its archive." }
+        val server = endpoint
+        return withContext(Dispatchers.IO) { archiveClient.archive(server, credential, route) }
+    }
+
+    internal fun closeArchive() = archiveClient.cancel()
 
     fun startVoice() {
         if (token.isBlank()) { mutable.value = mutable.value.copy(error = "Connect in Settings first."); return }
@@ -292,5 +302,5 @@ class ConversationViewModel(application: Application) : AndroidViewModel(applica
         stopPlayback()
     }
 
-    override fun onCleared() { stopAudio(); super.onCleared() }
+    override fun onCleared() { closeArchive(); stopAudio(); super.onCleared() }
 }

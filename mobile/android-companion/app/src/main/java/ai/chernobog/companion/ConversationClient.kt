@@ -40,6 +40,38 @@ class ConversationClient {
         } finally { connections.remove(connection); connection.disconnect() }
     }
 
+    fun archive(endpoint: String, token: String, route: String): JSONObject {
+        val connection = URL(EndpointPolicy.apiUrl(endpoint, route)).openConnection() as HttpsURLConnection
+        connections.add(connection)
+        try {
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 10000
+            connection.readTimeout = 15000
+            connection.setRequestProperty("Authorization", "Bearer ${token.trim()}")
+            connection.setRequestProperty("Accept", "application/json")
+            when (connection.responseCode) {
+                200 -> Unit
+                401 -> error("Phone Core rejected the saved voice credentials.")
+                404 -> error("The conversation archive is unavailable on this Phone Core server.")
+                else -> error("Phone Core could not load its archive.")
+            }
+            val output = java.io.ByteArrayOutputStream()
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(4096)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    check(output.size() + count <= 1024 * 1024) { "Archive page is too large." }
+                    output.write(buffer, 0, count)
+                }
+            }
+            return JSONObject(output.toString(Charsets.UTF_8.name()))
+        } finally {
+            connections.remove(connection)
+            connection.disconnect()
+        }
+    }
+
     fun streamChat(endpoint: String, token: String, session: String, message: String, onToken: (String) -> Unit, onComplete: () -> Unit): String {
         val connection = URL(EndpointPolicy.apiUrl(endpoint, "/api/chat")).openConnection() as HttpsURLConnection
         connections.add(connection)
