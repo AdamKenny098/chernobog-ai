@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 
 private data class LauncherModule(val destination: Destination, val label: String, val color: Long, val art: Int? = null)
 
@@ -62,7 +63,7 @@ internal fun ModuleDirectory(navigate: (Destination) -> Unit) {
         val updated = moveModule(order, module, index)
         if (updated != order) {
             order = updated
-            prefs.edit().putString("order", updated.joinToString(",") { it.name }).apply()
+            prefs.edit { putString("order", updated.joinToString(",") { it.name }) }
         }
     }
     BackHandler(enabled = arranging, onBack = ::finish)
