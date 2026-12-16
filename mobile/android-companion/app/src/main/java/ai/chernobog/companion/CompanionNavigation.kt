@@ -164,7 +164,7 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
                             else -> ConversationPanel(model, state) { navigate(Destination.System) }
                         }
                         Destination.Vault -> VaultScreen(vaultTarget, { vaultTarget = null }) { navigate(Destination.OwnerMemory) }
-                        Destination.System -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion)
+                        Destination.System -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion, openDiagnostics = { navigate(Destination.Diagnostics) })
                         Destination.Character -> CharacterScreen { navigate(Destination.CharacterBrowser) }
                         Destination.CharacterBrowser -> LifeModule("Character", "View your existing character, progression, attributes and skills.", listOf("Character sheet" to "character-name", "Class and skills" to "life-class", "Attributes" to "life-attributes", "Achievements" to "life-achievements")) { back() }
                         Destination.Quests -> QuestScreen()
