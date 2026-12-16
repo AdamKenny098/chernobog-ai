@@ -20,14 +20,12 @@ export function openPhoneConversationArchive(file) {
     const head = db.prepare('SELECT COALESCE(MAX(sequence), 0) AS sequence FROM phone_conversation_turns WHERE session = ?');
     const insert = db.prepare('INSERT INTO phone_conversation_turns (session, sequence, message, recorded) VALUES (?, ?, ?, ?)');
     const recent = db.prepare(`SELECT message FROM phone_conversation_turns
-      WHERE session = ? ORDER BY sequence DESC LIMIT 100`);
+      WHERE session = ? ORDER BY sequence DESC LIMIT 26`);
     const search = db.prepare(`SELECT sessions.session AS id, MAX(sessions.recorded) AS lastRecordedAt
        FROM phone_conversation_turns AS sessions
-       WHERE (? = '' OR EXISTS (
-         SELECT 1 FROM phone_conversation_turns AS hits WHERE hits.session = sessions.session
-         AND instr(lower(json_extract(hits.message, '$.content')), lower(?)) > 0
-       ))
-       GROUP BY sessions.session ORDER BY lastRecordedAt DESC, id LIMIT 41 OFFSET ?`);
+       GROUP BY sessions.session
+       HAVING ? = '' OR MAX(instr(lower(json_extract(sessions.message, '$.content')), lower(?))) > 0
+       ORDER BY lastRecordedAt DESC, id LIMIT 41 OFFSET ?`);
     const page = db.prepare(`SELECT sequence, message, recorded FROM phone_conversation_turns
       WHERE session = ? AND sequence < ? ORDER BY sequence DESC LIMIT 41`);
     const write = db.transaction((session, legacy, added) => {
