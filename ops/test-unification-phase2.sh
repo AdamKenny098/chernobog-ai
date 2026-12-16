@@ -41,6 +41,9 @@ village_pid=$!
   export CHERNOBOG_UNIFICATION_VILLAGE_TOKEN="$key"
   export CHERNOBOG_UNIFICATION_COOKBOOK_FILE="$stage/cookbook.sqlite"
   export CHERNOBOG_UNIFICATION_REGISTRY_FILE="$stage/registry.json"
+  if [[ "${PERSONA_READ_SMOKE:-0}" == 1 ]]; then
+    export CHERNOBOG_PERSONA_TELEMETRY_FILE="$stage/telemetry.sqlite"
+  fi
   exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3300
 ) >"$stage/core.log" 2>&1 &
 core_pid=$!
@@ -75,6 +78,19 @@ def request(path, method="GET", body=None, authenticated=True, expected=200):
         assert error.code == expected, f"{path}: HTTP {error.code}, expected {expected}"
         return None
 assert request("diagnostics", authenticated=False, expected=401) is None
+if os.environ.get("PERSONA_READ_SMOKE") == "1":
+    for route in ("companion-health", "telemetry"):
+        request(route, authenticated=False, expected=401)
+        request(route, "POST", {}, expected=405)
+    health = request("companion-health")
+    assert health["status"] in ("unknown", "degraded", "critical", "operational")
+    assert health["observedAt"] and health["services"]
+    result = request("telemetry")
+    assert result["storage"] == "available" and len(result["samples"]) == 1
+    assert result["samples"][0]["observedAt"] == result["observedAt"]
+    assert result["current"]["receivedBytes"] is None
+    print("Paired Persona health and bounded telemetry smoke passed over HTTP.")
+
 initial = request("progression")
 assert initial["level"] == 1 and initial["totalXp"] == 0
 quest = initial["quests"][0]

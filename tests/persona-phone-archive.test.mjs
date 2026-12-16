@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { once } from 'node:events';
-import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPhoneCore } from '../scripts/phone-core.mjs';
@@ -35,6 +35,7 @@ test('legacy history survives migration and enables authenticated, paged archive
   }
   t.after(close);
   await start();
+  assert.equal((await stat(settings.archiveFile)).mode & 0o777, 0o600);
   const request = (path, body, authenticated = true) => fetch('http://127.0.0.1:' + server.address().port + path, {
     method: body ? 'POST' : 'GET',
     headers: authenticated ? { Authorization: 'Bearer ' + token } : {},

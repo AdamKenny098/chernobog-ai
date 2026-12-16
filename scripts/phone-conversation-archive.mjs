@@ -1,4 +1,5 @@
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
+import { closeSync, lstatSync, openSync } from 'node:fs';
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 
@@ -8,9 +9,14 @@ const maxLegacyBytes = 2 * 1024 * 1024;
 export function openPhoneConversationArchive(file) {
   if (!file) return null;
   if (!isAbsolute(file)) throw new Error('An absolute conversation archive path is required');
-  const db = new Database(file, { timeout: 3000 });
+  try { closeSync(openSync(file, 'ax', 0o600)); }
+  catch (error) { if (error.code !== 'EEXIST') throw error; }
+  const metadata = lstatSync(file);
+  if (!metadata.isFile() || (metadata.mode & 0o077) !== 0) throw new Error('Conversation archive requires a private file');
+  const db = new DatabaseSync(file);
   try {
-    db.exec(`CREATE TABLE IF NOT EXISTS phone_conversation_turns (
+    db.exec(`PRAGMA busy_timeout=3000;
+    CREATE TABLE IF NOT EXISTS phone_conversation_turns (
       session TEXT NOT NULL,
       sequence INTEGER NOT NULL,
       message TEXT NOT NULL,
@@ -28,17 +34,24 @@ export function openPhoneConversationArchive(file) {
        ORDER BY lastRecordedAt DESC, id LIMIT 41 OFFSET ?`);
     const page = db.prepare(`SELECT sequence, message, recorded FROM phone_conversation_turns
       WHERE session = ? AND sequence < ? ORDER BY sequence DESC LIMIT 41`);
-    const write = db.transaction((session, legacy, added) => {
-      let { sequence } = head.get(session);
-      if (sequence === 0) {
-        for (const turn of legacy) insert.run(session, ++sequence, JSON.stringify(turn), null);
+    function write(session, legacy, added) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        let { sequence } = head.get(session);
+        if (sequence === 0) {
+          for (const turn of legacy) insert.run(session, ++sequence, JSON.stringify(turn), null);
+        }
+        const time = new Date().toISOString();
+        for (const turn of added) insert.run(session, ++sequence, JSON.stringify(turn), time);
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
       }
-      const time = new Date().toISOString();
-      for (const turn of added) insert.run(session, ++sequence, JSON.stringify(turn), time);
-    });
+    }
     return {
-      restore(session, legacy) { write.immediate(session, legacy, []); },
-      append(session, turns) { write.immediate(session, [], turns); },
+      restore(session, legacy) { write(session, legacy, []); },
+      append(session, turns) { write(session, [], turns); },
       recent(session) { return recent.all(session).reverse().map(({ message }) => JSON.parse(message)); },
       search(query, offset) {
         const rows = search.all(query, query, offset);

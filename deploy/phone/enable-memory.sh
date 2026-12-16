@@ -21,7 +21,7 @@ rollback() {
 trap rollback EXIT
 tar -C /var/lib -czf "$backup/phone-data.tar.gz" chernobog-phone
 chmod 600 "$backup/phone-data.tar.gz"
-install -m 644 scripts/phone-core.mjs scripts/phone-interface.mjs scripts/phone-stream.mjs scripts/phone-inference-router.mjs scripts/phone-personality.mjs scripts/phone-memory.mjs /opt/chernobog-phone/scripts/
+install -m 644 scripts/phone-core.mjs scripts/phone-conversation-archive.mjs scripts/phone-interface.mjs scripts/phone-stream.mjs scripts/phone-inference-router.mjs scripts/phone-personality.mjs scripts/phone-memory.mjs /opt/chernobog-phone/scripts/
 systemctl start chernobog-phone
 for attempt in $(seq 1 20); do
   if curl --fail --silent http://127.0.0.1:3192/health/live >/dev/null; then break; fi
