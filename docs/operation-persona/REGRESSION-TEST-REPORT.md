@@ -1,5 +1,7 @@
 # Persona regression evidence
 
+## Initial Persona foundation
+
 | Check | Result and boundary |
 | --- | --- |
 | Core phone, gateway and Persona fixtures | 37 passed, 0 failed. Included private Phone Core migration/search, preserved inference and memory paths, health freshness, bounded retention, exact approvals, replay rejection, revocation, contention and persisted suspension. The workspace loopback fixture supplied network-interface enumeration. |
@@ -18,3 +20,15 @@
 The authority tests used fixed fixture registrations. They exercise policy and durable decisions, without acting on systemd, deploying a service or claiming that current production agent workflows are suspended.
 
 The debug APK retains application ID `ai.chernobog.companion`, baseline version `3.1.0-rc.2` and code `13`. SHA-256 `7ea24b27a6a1e37a341b05a9b6f549e5f0807bb855483fec9d60ee4c6723ee75`. Its certificate is the workspace debug signer. A production-signed upgrade remains a separate verification gate.
+
+## Approved vault-hatch Android implementation
+
+| Check | Result |
+| --- | --- |
+| Android Gradle JVM suite | 22 passed, 0 failed or skipped. The two launcher tests cover saved order, new destinations and valid and invalid moves. |
+| Debug and unsigned release assemblies | Both completed. ZIP integrity and the packaged hatch and launcher resources were verified. The debug certificate verified in this workspace. Both outputs use the existing application ID and baseline version metadata. |
+| Android debug lint and vital release lint | Completed. Debug lint reported 0 errors, 35 warnings and 1 hint. |
+| Gateway and paired smoke | 37 phone/gateway/Persona tests and the separate pairing/revocation test passed. The isolated HTTP smoke confirmed authorized health, telemetry and preserved module routes. |
+| Galaxy S20 FE and live Nitro | Awaiting signed private OTA and on-device interaction checks. Foreground voice uses the existing Phone Core transport. Archive search requires the configured Phone Core archive. |
+
+The native debug APK SHA-256 is `3ba8dffa08face441d7ffe51142f4d1a761fcd4d3013f27c4166c82d24459607`. The native unsigned release APK SHA-256 is `cdb03cc8650d69045ed90360cf00f3b48be5ce63fd654a925f5086e80281d900`. Neither artifact sets the final Persona version code.
