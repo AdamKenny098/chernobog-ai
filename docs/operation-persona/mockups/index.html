@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chernobog Mobile 3.3 visual review</title>
+<style>
+:root{color-scheme:dark;--ground:#121012;--panel:#35191c;--brand:#d93642;--accent:#ff858e;--ink:#f3e7e8;--muted:#b5b5b5;--green:#73ca93;--amber:#e7ad55;--line:#463138}
+*{box-sizing:border-box}body{margin:0;background:#1a1417;color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{width:min(100%,1650px);margin:auto;padding:28px 20px}h1{font-size:clamp(23px,4vw,36px);margin:0 0 4px}p{margin:0}main>p{color:var(--muted);margin-bottom:20px}
+.screens{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:16px}
+.phone{min-height:711px;display:grid;grid-template-rows:auto 1fr auto;background:var(--ground);border:1px solid #654048;border-radius:20px;overflow:hidden}
+header,.nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;font:700 12px/1.4 ui-monospace,monospace;letter-spacing:.08em}
+header{border-bottom:1px solid var(--line)}.nav{border-top:1px solid var(--line);justify-content:space-around;color:var(--muted);min-height:53px}
+.nav b,.eyebrow{color:var(--accent)}.screen{padding:18px;display:flex;flex-direction:column;gap:16px}
+h2,h3{margin:0;font:700 23px/1.2 ui-monospace,monospace}h3{font-size:15px}.meta,.sub{color:var(--muted);font-size:13px}.eyebrow{font:700 12px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.09em}
+.orb{width:min(76%,248px);aspect-ratio:1;margin:8px auto 4px;position:relative;display:grid;place-items:center;border:4px solid #77535a;border-radius:50%;background:repeating-conic-gradient(from 6deg,#594047 0deg 12deg,#262127 13deg 17deg,#383137 18deg 42deg,#201d21 43deg 45deg);box-shadow:0 0 0 7px #221b20,inset 0 0 0 7px #1c191c}
+.orb:before{content:"";position:absolute;inset:13%;border:2px solid #ad656e;border-radius:50%;background:repeating-linear-gradient(180deg,#10091033 0 1px,transparent 1px 5px),radial-gradient(ellipse at 42% 66%,#ffb3a5 0 8%,#ed5050 14%,#a61b32 32%,#321021 63%,#120c14 78%);box-shadow:inset 0 0 18px #130a14}
+.orb:after{content:"";position:absolute;inset:37% 23%;border-radius:46% 65% 37% 65%;border-block:3px solid #ffd1bc;transform:rotate(-16deg);box-shadow:0 0 13px #d93642}
+.center{text-align:center}.good{color:var(--green)}.warn{color:var(--amber)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:11px 0}
+.control{display:inline-grid;place-items:center;min-height:44px;border:1px solid #a9505b;border-radius:8px;padding:7px 12px;color:var(--ink);background:var(--panel)}.voice{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.bubble{padding:13px;border-radius:12px;background:var(--panel);max-width:89%}.bubble.owner{align-self:flex-end;background:#423139}
+.grow{flex:1}.compose{display:flex;gap:8px}.compose .control:first-child{flex:1;justify-items:start;color:var(--muted)}
+.modules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:17px 5px}.module{text-align:center;font-size:12px;line-height:1.2;overflow-wrap:anywhere}
+.tile{border-radius:15px;background:var(--tile);color:#171014;width:min(56px,100%);height:55px;display:grid;place-items:center;margin:auto auto 6px}
+.tile svg{width:37px;height:37px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.tile .fill{fill:currentColor;stroke:none}
+.metric{padding:10px;background:#23191e;border-radius:8px}.metric b{font:700 21px ui-monospace,monospace}.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chart{width:100%;height:62px;display:block}.chart path{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}.chart line{stroke:#66505a;stroke-dasharray:3 6}.separation{border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:410px){main{padding:15px 8px}.screen{padding:16px}}
+@media(prefers-reduced-motion:no-preference){.orb:before{animation:breathe 5s ease-in-out infinite alternate}@keyframes breathe{to{filter:brightness(.7);transform:scale(.97)}}}
+</style>
+<main>
+<h1>Operation Persona</h1>
+<p>Visual concepts with illustrative data. Each screen shows a proposed layout.</p>
+<div class="screens">
+<section class="phone" aria-labelledby="home"><header><span>Chernobog</span><span class="good">Nitro connected</span></header>
+<div class="screen center"><p class="eyebrow">Overseer</p><div class="orb" aria-label="Overseer orb, idle" role="img"></div>
+<div class="voice"><span class="control">Start voice</span><span class="control">Open text</span></div>
+<h2 id="home">Welcome back, Omen.</h2><p class="sub">One service needs your attention.</p>
+<div class="row"><strong>System health</strong><span class="warn">Degraded</span></div>
+<div class="row"><div><h3>Trade Hall</h3><span class="meta">Last observed at 07:42</span></div><span class="control">Inspect</span></div>
+</div><div class="nav"><b>Home</b><span>Modules</span><span>System</span></div></section>
+
+<section class="phone" aria-labelledby="overseer"><header><span>‹ Home</span><span class="good">Connected</span></header>
+<div class="screen"><div><h2 id="overseer">Overseer</h2><p class="meta">Conversation</p></div>
+<div class="voice"><span class="control">Voice mode</span><span class="control">Search archive</span></div>
+<div class="grow"></div>
+<p class="bubble owner">What needs my attention this morning?</p>
+<p class="bubble">Nitro is reachable. Trade Hall returned a warning at 07:42. I can open the latest observations.</p>
+<div class="row"><span class="meta">Overseer · 07:43</span><span class="control">Inspect</span></div>
+<div class="compose"><span class="control">Message the Overseer</span><span class="control">Send</span></div>
+</div><div class="nav"><b>Home</b><span>Modules</span><span>System</span></div></section>
+
+<section class="phone" aria-labelledby="modules"><header><span>Chernobog</span><span>Modules</span></header>
+<div class="screen"><div><h2 id="modules">Modules</h2><p class="meta">Touch and hold an icon to arrange</p></div>
+<div class="modules">
+<div class="module"><div class="tile" style="--tile:#efb76f"><svg viewBox="0 0 40 40"><path d="M6 17 10 9l8 3 2-7 2 7 8-3 4 8v11l-14 7-14-7Z"/><path d="M12 19h16v6H12zM17 29h6"/><circle class="fill" cx="16" cy="22" r="1.5"/><circle class="fill" cx="24" cy="22" r="1.5"/></svg></div>Character</div>
+<div class="module"><div class="tile" style="--tile:#dd8e78"><svg viewBox="0 0 40 40"><path d="M10 7h20v26H10zM7 12h6m-6 7h6m-6 7h6m6-11h7v7h-7zM20 27h5"/><path d="M19 11c0-2 4-2 4 0"/></svg></div>Cookbook</div>
+<div class="module"><div class="tile" style="--tile:#9dce95"><svg viewBox="0 0 40 40"><path d="M7 10v23h27M10 27l7-7 6 3 9-12m-7 0h7v7"/><path d="M20 31v2m6-2v2"/></svg></div>Trade Hall</div>
+<div class="module"><div class="tile" style="--tile:#a7a5d5">◆</div>Vault</div>
+<div class="module"><div class="tile" style="--tile:#dabc7c">▤</div>Quest Log</div>
+<div class="module"><div class="tile" style="--tile:#e9a1aa">●</div>Inner Circle</div>
+<div class="module"><div class="tile" style="--tile:#86bdbe">⌁</div>Reminders</div>
+<div class="module"><div class="tile" style="--tile:#cc9074">✣</div>Workshop</div>
+<div class="module"><div class="tile" style="--tile:#ac9fcf">▣</div>Village</div>
+<div class="module"><div class="tile" style="--tile:#9ba9c0">▥</div>Diagnostics</div>
+<div class="module"><div class="tile" style="--tile:#acf0c1">▰</div>Cyberdeck</div>
+</div></div><div class="nav"><span>Home</span><b>Modules</b><span>System</span></div></section>
+
+<section class="phone" aria-labelledby="system"><header><span>Chernobog</span><span class="good">Nitro connected</span></header>
+<div class="screen"><div><h2 id="system">System</h2><p class="meta">Nitro · Observed at 07:42</p></div>
+<div class="metric-grid"><div class="metric"><div class="meta">CPU · 1 hour</div><b>24%</b><svg class="chart" viewBox="0 0 120 50" role="img" aria-label="Example CPU history"><line x1="0" x2="120" y1="40" y2="40"/><path d="M0 39 15 38 32 29 47 34 58 13 73 32 91 19 103 28 120 24"/></svg></div><div class="metric"><div class="meta">RAM · 1 hour</div><b>61%</b><svg class="chart" viewBox="0 0 120 50" role="img" aria-label="Example memory history"><line x1="0" x2="120" y1="40" y2="40"/><path d="M0 33 17 30 31 30 46 25 61 24 75 28 94 21 107 24 120 22"/></svg></div></div>
+<div class="row"><h3>Storage</h3><span>64% used</span></div><div class="row"><h3>Network</h3><span class="meta">Interface available</span></div>
+<div class="row"><h3>Services and inventory</h3><span class="warn">1 warning</span></div>
+<div class="row"><h3>Updates</h3><span class="meta">Stable</span></div>
+<div class="row"><h3>Device and permissions</h3><span class="meta">Paired</span></div>
+<div class="row"><h3>Diagnostics</h3><span class="meta">Latest observations</span></div>
+</div><div class="nav"><span>Home</span><span>Modules</span><b>System</b></div></section>
+</div></main></html>
