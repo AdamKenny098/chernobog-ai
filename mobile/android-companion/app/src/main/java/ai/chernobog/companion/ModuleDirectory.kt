@@ -80,18 +80,18 @@ internal fun ModuleDirectory(navigate: (Destination) -> Unit) {
                 Text(if (arranging) "Done" else "Arrange")
             }
         }
-        if (arranging && selectedModule != null) {
-            val position = order.indexOf(selectedModule.destination)
-            Column {
-                Text(selectedModule.label, style = MaterialTheme.typography.labelLarge)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { move(selectedModule.destination, position - 1) }, enabled = position > 0) {
-                        Text("Move earlier")
-                    }
-                    TextButton(onClick = { move(selectedModule.destination, position + 1) }, enabled = position in 0 until order.lastIndex) {
-                        Text("Move later")
-                    }
-                }
+        if (arranging) {
+            val destination = selectedModule?.destination
+            val position = destination?.let(order::indexOf) ?: -1
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(
+                    onClick = { destination?.let { move(it, position - 1) } },
+                    enabled = position > 0,
+                ) { Text("Move earlier") }
+                TextButton(
+                    onClick = { destination?.let { move(it, position + 1) } },
+                    enabled = position in 0 until order.lastIndex,
+                ) { Text("Move later") }
             }
         }
         val dragModifier = if (arranging) Modifier.pointerInput(grid, order) {
