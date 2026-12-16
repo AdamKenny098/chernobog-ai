@@ -19,7 +19,16 @@ class DestinationHistoryTest {
         val history = listOf("Home", "Modules", "Vault", "OwnerMemory")
 
         assertEquals(listOf("Home", "Modules", "Vault"), openDestination(history, Destination.Vault))
-        assertEquals(listOf("Home", "Overseer"), primaryHistory(Destination.Overseer))
+        assertEquals(listOf("Home", "System"), primaryHistory(Destination.System))
         assertEquals(listOf("Home"), primaryHistory(Destination.Home))
+    }
+
+    @Test
+    fun overseerRemainsAContextualDestinationAndRestoredStacksKeepTheirPrimaryTab() {
+        assertEquals(listOf(Destination.Home, Destination.Modules, Destination.System), primaryDestinations)
+        assertEquals(listOf("Home", "Overseer"), openDestination(primaryHistory(Destination.Home), Destination.Overseer))
+        assertEquals(Destination.Home, currentPrimary(listOf("Home", "Overseer", "PhoneCore")))
+        assertEquals(Destination.System, currentPrimary(listOf("Home", "System", "Diagnostics", "Overseer")))
+        assertEquals(Destination.Home, currentPrimary(listOf("Overseer", "PhoneCore")))
     }
 }

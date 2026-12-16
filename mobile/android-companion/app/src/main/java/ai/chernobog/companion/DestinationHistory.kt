@@ -11,6 +11,15 @@ internal fun openDestination(history: List<String>, destination: Destination): A
     return if (index >= 0) ArrayList(history.take(index + 1)) else ArrayList(history + destination.name)
 }
 
-internal fun primaryHistory(destination: Destination): ArrayList<String> =
-    if (destination == Destination.Home) arrayListOf(destination.name)
+internal val primaryDestinations = listOf(Destination.Home, Destination.Modules, Destination.System)
+
+internal fun currentPrimary(history: List<String>): Destination =
+    history.asReversed().firstNotNullOfOrNull { name ->
+        primaryDestinations.firstOrNull { it.name == name }
+    } ?: Destination.Home
+
+internal fun primaryHistory(destination: Destination): ArrayList<String> {
+    require(destination in primaryDestinations)
+    return if (destination == Destination.Home) arrayListOf(destination.name)
     else arrayListOf(Destination.Home.name, destination.name)
+}

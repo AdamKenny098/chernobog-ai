@@ -26,11 +26,14 @@ import androidx.core.content.ContextCompat
 
 private data class PrimaryDestination(val destination: Destination, val title: String, val icon: RenaissanceIcon)
 
-private val primaryDestinations = listOf(
-    PrimaryDestination(Destination.Home, "Home", RenaissanceIcon.Home),
-    PrimaryDestination(Destination.Modules, "Modules", RenaissanceIcon.Modules),
-    PrimaryDestination(Destination.System, "System", RenaissanceIcon.System),
-)
+private val primaryItems = primaryDestinations.map { destination ->
+    val icon = when (destination) {
+        Destination.Modules -> RenaissanceIcon.Modules
+        Destination.System -> RenaissanceIcon.System
+        else -> RenaissanceIcon.Home
+    }
+    PrimaryDestination(destination, destination.name, icon)
+}
 
 @Composable
 fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerViewModel, companion: @Composable () -> Unit) {
@@ -64,9 +67,7 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
         history = primaryHistory(destination)
     }
     androidx.activity.compose.BackHandler(enabled = history.size > 1, onBack = ::back)
-    val primary = history.asReversed().map { Destination.valueOf(it) }.firstOrNull { destination ->
-        primaryDestinations.any { it.destination == destination }
-    } ?: Destination.Home
+    val primary = currentPrimary(history)
     Scaffold(
         topBar = {
             Column(Modifier.fillMaxWidth().statusBarsPadding()) {
@@ -101,7 +102,7 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
         containerColor = ChernobogBackground,
         bottomBar = {
             if (!landscape) NavigationBar(containerColor = ChernobogCharcoal) {
-                primaryDestinations.forEach { item ->
+                primaryItems.forEach { item ->
                     NavigationBarItem(
                         selected = primary == item.destination,
                         onClick = { openPrimary(item.destination) },
@@ -121,7 +122,7 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
             if (landscape) {
                 Surface(color = ChernobogPanel, modifier = Modifier.width(104.dp).fillMaxHeight()) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(4.dp)) {
-                        primaryDestinations.forEach { item ->
+                        primaryItems.forEach { item ->
                             FilterChip(
                                 selected = primary == item.destination,
                                 onClick = { openPrimary(item.destination) },
