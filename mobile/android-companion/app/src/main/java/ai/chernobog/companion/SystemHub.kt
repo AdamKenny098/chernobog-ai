@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import java.time.Instant
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import org.json.JSONObject
 
 private enum class SystemSection { Overview, Device, Connection }
 
@@ -42,7 +43,7 @@ internal fun SystemHub(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         RenaissanceHeading("System")
-        FeatureContent({ api.get("telemetry") }) { report, refresh ->
+        FeatureContent({ api.systemTelemetry() }) { report, refresh ->
             TelemetryOverview(report, refresh)
         }
         Text("Management", style = MaterialTheme.typography.titleMedium)
@@ -61,11 +62,30 @@ internal fun SystemHub(
     }
 }
 
+private suspend fun FeatureRequests.systemTelemetry(): JSONObject = try {
+    get("telemetry")
+} catch (failure: GatewayFailure) {
+    if (failure.reason != GatewayFailure.Reason.Missing) throw failure
+    val snapshot = get("diagnostics")
+    val host = snapshot.optJSONObject("host")
+    val disk = host?.optJSONObject("storage")
+    val current = JSONObject()
+        .put("cpuPercent", host.number("cpuPercent"))
+        .put("memoryPercent", usedPercent(host.number("memoryTotalBytes"), host.number("memoryFreeBytes")))
+        .put("storagePercent", usedPercent(disk.number("totalBytes"), disk.number("availableBytes")))
+        .put("uptimeSeconds", host.number("uptimeSeconds"))
+        .put("networkInterfaceAvailable", host?.opt("networkInterfaceAvailable"))
+    JSONObject().put("observedAt", snapshot.text("capturedAt")).put("current", current).put("storage", "unavailable")
+}
+
+private fun usedPercent(total: Double?, free: Double?): Double? =
+    if (total != null && free != null && total > 0 && free in 0.0..total) 100 * (1 - free / total) else null
+
 private data class MetricSample(val at: Long, val value: Double?)
 private const val HourMillis = 3_600_000L
 
 @Composable
-private fun TelemetryOverview(report: org.json.JSONObject, refresh: () -> Unit) {
+private fun TelemetryOverview(report: JSONObject, refresh: () -> Unit) {
     val timestamp = report.text("observedAt")
     val captured = timestamp?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
     val current = report.optJSONObject("current")
@@ -88,9 +108,14 @@ private fun TelemetryOverview(report: org.json.JSONObject, refresh: () -> Unit) 
         }
         TextButton(onClick = refresh) { Text("Refresh") }
     }
+    val historyMessage = when (report.text("storage")) {
+        "disabled" -> "History disabled"
+        "unavailable" -> "History unavailable"
+        else -> "Waiting for history"
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        MetricCard("CPU", "cpuPercent", current, samples, captured, Modifier.weight(1f))
-        MetricCard("RAM", "memoryPercent", current, samples, captured, Modifier.weight(1f))
+        MetricCard("CPU", "cpuPercent", current, samples, captured, historyMessage, Modifier.weight(1f))
+        MetricCard("RAM", "memoryPercent", current, samples, captured, historyMessage, Modifier.weight(1f))
     }
     RenaissanceRow("Storage", current.number("storagePercent")?.let { "${it.roundToInt()}% used" } ?: "Unavailable")
     val network = when (current?.takeUnless { it.isNull("networkInterfaceAvailable") }?.optBoolean("networkInterfaceAvailable")) {
@@ -118,9 +143,10 @@ private fun formatBytes(bytes: Double): String = when {
 private fun MetricCard(
     label: String,
     field: String,
-    current: org.json.JSONObject?,
-    samples: List<org.json.JSONObject>,
+    current: JSONObject?,
+    samples: List<JSONObject>,
     end: Long?,
+    historyMessage: String,
     modifier: Modifier,
 ) {
     val records = remember(samples, field, end) {
@@ -137,7 +163,7 @@ private fun MetricCard(
             val percent = current.number(field)?.takeIf { it in 0.0..100.0 }
             Text(percent?.let { "${it.roundToInt()}%" } ?: "Unavailable", style = MaterialTheme.typography.titleLarge)
             if (end == null || records.count { it.value != null } < 2) {
-                Text("Waiting for history", style = MaterialTheme.typography.bodySmall, color = ChernobogMuted)
+                Text(historyMessage, style = MaterialTheme.typography.bodySmall, color = ChernobogMuted)
             } else {
                 Canvas(Modifier.fillMaxWidth().height(64.dp)) {
                     var previous: MetricSample? = null
