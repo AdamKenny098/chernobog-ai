@@ -1,0 +1,14 @@
+# Persona architecture and dependencies
+
+| Surface | Existing route | Persona foundation and integration |
+| --- | --- | --- |
+| Home health | Paired gateway diagnostics | `GET /api/unification/v1/companion-health` projects known service states and current incidents from real diagnostics. Unknown and stale observations are explicit. The endpoint exposes observations and timestamps for an Inspect action. |
+| Host history | Paired gateway diagnostics | `GET /api/unification/v1/telemetry` captures the current sample. An explicitly configured `CHERNOBOG_PERSONA_TELEMETRY_FILE` enables 24 hours of sparse, minute-bucketed SQLite samples. Network byte counters come from an explicitly named Nitro interface via `CHERNOBOG_PERSONA_NETWORK_INTERFACE`. Report these as counters, or derive a rate only over verified elapsed time and discard reset intervals. Historical data currently originates from requests. A low-frequency independent sampler remains open. |
+| Phone Core archive | Legacy Phone Core credential and session | Optional `CHERNOBOG_PHONE_CONVERSATION_ARCHIVE` enables preserved turns, text search and cursor-based detail. Native Phone Core text and voice already use the same local session. The paired Overseer and Village transports remain separate, with independent identity and migration still required. |
+| Persistent memory | Existing Phone Core memory, and existing paired Overseer/Vault | Archiving changes the retained conversation transcript. Existing owner-confirmed memory and filtered model recall stay in their existing stores. Model context remains bounded. |
+| Mobile reminders | WorkManager delivery and server-authorised reminder routes | Preserve the current delivery and acknowledgement. Quiet hours, deduplication of new alert classes, agent events, briefings, spoken opt-in and launcher badge aggregation require integration. |
+| Launcher | Typed module destinations | All existing modules remain wired. The approved four-column launcher, persistent positions and true counters remain behind the visual implementation gate. |
+| System | Diagnostics, settings, updater and file provider | Preserve the existing package and stable update path. History rendering, explicit channel choices, release history and notification integration remain open. |
+| Authority | Existing owner-device gateway | No Persona action route is enabled. The isolated policy ledger accepts only configured exact action/target pairs and supports tests without a live adapter. See [authority](SECURITY-AUTHORITY.md). |
+
+The authenticated data additions reuse the existing route handler and Phone Core relay. The gateway applies pairing, revocation, owner allowlisting and rate limits before health and telemetry reads. No new public service or per-module Android credential is required by these reads.
