@@ -1,16 +1,17 @@
 package ai.chernobog.companion
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -51,8 +52,6 @@ internal fun OverseerHatch(modifier: Modifier = Modifier) {
 @Composable
 internal fun PersonaHome(openVoice: () -> Unit, openText: () -> Unit, openDiagnostics: () -> Unit) {
     val api = rememberFeatureRequests()
-    val context = LocalContext.current
-    val name = remember(context) { SecureCredentialStore(context).savedDisplayName().trim().take(80) }
     Column(Modifier.fillMaxSize()) {
         Surface(color = ChernobogBackground) {
             Row(
@@ -87,7 +86,7 @@ internal fun PersonaHome(openVoice: () -> Unit, openText: () -> Unit, openDiagno
                     PersonaAction("Open text", openText, Modifier.weight(1f))
                 }
                 Text(
-                    if (name.isBlank()) "Welcome back." else "Welcome back, $name.",
+                    "Welcome back.",
                     style = MaterialTheme.typography.headlineSmall,
                     textAlign = TextAlign.Center,
                 )
@@ -120,6 +119,7 @@ private fun HealthSummary(health: PersonaHealth, refresh: () -> Unit, openDiagno
         }
     }
     val status = health.observation.statusAt(now)
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val incidents = if (status == "degraded" || status == "critical") health.incidents.distinctBy { it.component } else emptyList()
     val summary = when {
         incidents.size == 1 -> "One service needs your attention."
@@ -130,7 +130,11 @@ private fun HealthSummary(health: PersonaHealth, refresh: () -> Unit, openDiagno
     Column {
         HorizontalDivider(color = ChernobogBorder)
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            Modifier.fillMaxWidth().clickable(
+                role = Role.Button,
+                onClickLabel = if (expanded) "Collapse health details" else "Expand health details",
+                onClick = { expanded = !expanded },
+            ).heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("System health", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -151,8 +155,14 @@ private fun HealthSummary(health: PersonaHealth, refresh: () -> Unit, openDiagno
                 PersonaAction("Inspect", openDiagnostics)
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = refresh) { Text("Refresh health") }
+        if (expanded || status == "stale") {
+            Text(
+                health.observation.observedAt?.let { "Observed $it" } ?: "Observation time unavailable",
+                color = ChernobogMuted, style = MaterialTheme.typography.bodySmall,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = refresh) { Text("Refresh health") }
+            }
         }
     }
 }
@@ -162,6 +172,7 @@ internal fun healthStatusLabel(status: String) = when (status) {
     "degraded" -> "Degraded"
     "critical" -> "Critical"
     "stale" -> "Stale"
+    "unknown" -> "Partial"
     else -> "Unavailable"
 }
 
