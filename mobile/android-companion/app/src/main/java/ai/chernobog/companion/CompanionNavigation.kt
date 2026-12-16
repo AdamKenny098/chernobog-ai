@@ -41,11 +41,20 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
     val selected = Destination.valueOf(history.last())
     var vaultTarget by rememberSaveable { mutableStateOf<String?>(null) }
     val stateHolder = rememberSaveableStateHolder()
+    val context = LocalContext.current
+    var voicePermissionPending by rememberSaveable { mutableStateOf(false) }
+    val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (voicePermissionPending && history.lastOrNull() == Destination.PhoneCore.name) {
+            if (granted) model.startVoice() else model.permissionDenied()
+        }
+        voicePermissionPending = false
+    }
     val state by model.state.collectAsState()
     val hasNetwork by ConnectivityReconnectObserver.hasNetwork.collectAsState()
     val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE
     fun leaveScreen() {
+        voicePermissionPending = false
         model.stopAudio()
         overseer.stop()
     }
@@ -61,6 +70,16 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
             history = openDestination(history, destination)
         }
     }
+    fun openVoice() {
+        navigate(Destination.PhoneCore)
+        if (!model.voiceConfigured || ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED) {
+            model.startVoice()
+        } else {
+            voicePermissionPending = true
+            voicePermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
     fun openPrimary(destination: Destination) {
         if (destination == selected) return
         leaveScreen()
@@ -71,7 +90,7 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
     Scaffold(
         topBar = {
             Column(Modifier.fillMaxWidth().statusBarsPadding()) {
-                Row(
+                if (selected != Destination.Home) Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -136,9 +155,12 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 stateHolder.SaveableStateProvider(selected.name) {
                     when (selected) {
-                        Destination.Home -> CommandCentre(navigate)
-                        Destination.PhoneCore -> if (landscape) CyberdeckConversation(model, state) { navigate(Destination.System) }
-                             else ConversationPanel(model, state) { navigate(Destination.System) }
+                        Destination.Home -> PersonaHome(::openVoice, { navigate(Destination.Overseer) }, { navigate(Destination.Diagnostics) })
+                        Destination.PhoneCore -> when {
+                            state.voiceMode -> PhoneVoiceSession(model, state)
+                            landscape -> CyberdeckConversation(model, state) { navigate(Destination.System) }
+                            else -> ConversationPanel(model, state) { navigate(Destination.System) }
+                        }
                         Destination.Vault -> VaultScreen(vaultTarget, { vaultTarget = null }) { navigate(Destination.OwnerMemory) }
                         Destination.System -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion)
                         Destination.Character -> CharacterScreen { navigate(Destination.CharacterBrowser) }
@@ -170,10 +192,6 @@ private fun ConversationPanel(model: ConversationViewModel, state: ConversationS
     var requestContinuous by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) { if (requestContinuous) model.startVoice() else model.startRecording() } else model.permissionDenied()
-    }
-    if (state.voiceMode) {
-        PhoneVoiceSession(model, state)
-        return
     }
     val scroll = rememberLazyListState()
     LaunchedEffect(state.turns.size, state.partialReply) { val count = state.turns.size + if (state.partialReply.isNotEmpty()) 1 else 0; if (count > 0) scroll.scrollToItem(count - 1) }
@@ -260,16 +278,8 @@ private fun PhoneVoiceSession(model: ConversationViewModel, state: ConversationS
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            RenaissanceHeading("Phone Core voice", "Continuous conversation")
-            val voiceColor = when {
-                state.muted -> ChernobogMuted
-                state.speaking -> ChernobogAmberBright
-                state.busy -> ChernobogWarning
-                else -> ChernobogText
-            }
-            CompositionLocalProvider(LocalContentColor provides voiceColor) {
-                RenaissanceGlyph(RenaissanceIcon.Overseer, Modifier.size(96.dp))
-            }
+            RenaissanceHeading("Overseer", "Continuous voice via Phone Core")
+            OverseerHatch(Modifier.width(180.dp))
             Text(status, style = MaterialTheme.typography.headlineSmall)
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             TextButton(onClick = { transcript = !transcript }, modifier = Modifier.heightIn(min = 48.dp)) {

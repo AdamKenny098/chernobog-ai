@@ -49,6 +49,7 @@ class ConversationViewModel(application: Application) : AndroidViewModel(applica
     var endpoint = credentials.chatEndpoint()
         private set
     private var token = runCatching { credentials.chatToken() }.getOrDefault("")
+    val voiceConfigured: Boolean get() = token.isNotBlank()
     private var recorder: MediaRecorder? = null
     private var player: MediaPlayer? = null
     private var recordingFile: File? = null
