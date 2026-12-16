@@ -28,7 +28,6 @@ private data class PrimaryDestination(val destination: Destination, val title: S
 
 private val primaryDestinations = listOf(
     PrimaryDestination(Destination.Home, "Home", RenaissanceIcon.Home),
-    PrimaryDestination(Destination.Overseer, "Overseer", RenaissanceIcon.Overseer),
     PrimaryDestination(Destination.Modules, "Modules", RenaissanceIcon.Modules),
     PrimaryDestination(Destination.System, "System", RenaissanceIcon.System),
 )
@@ -65,9 +64,9 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
         history = primaryHistory(destination)
     }
     androidx.activity.compose.BackHandler(enabled = history.size > 1, onBack = ::back)
-    val primary = history.asReversed().map { Destination.valueOf(it) }.first {
-        it == Destination.Home || primaryDestinations.any { primary -> primary.destination == it }
-    }
+    val primary = history.asReversed().map { Destination.valueOf(it) }.firstOrNull { destination ->
+        primaryDestinations.any { it.destination == destination }
+    } ?: Destination.Home
     Scaffold(
         topBar = {
             Column(Modifier.fillMaxWidth().statusBarsPadding()) {
@@ -76,7 +75,7 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CompositionLocalProvider(LocalContentColor provides ChernobogAmberBright) {
+                    CompositionLocalProvider(LocalContentColor provides ChernobogBrandCrimson) {
                         RenaissanceGlyph(RenaissanceIcon.System)
                     }
                     Text(
@@ -108,6 +107,11 @@ fun CompanionNavigation(model: ConversationViewModel, overseer: VillageOverseerV
                         onClick = { openPrimary(item.destination) },
                         icon = { RenaissanceGlyph(item.icon) },
                         label = { Text(item.title) },
+                        colors = NavigationBarItemDefaults.colors(
+                            indicatorColor = ChernobogDeepCrimson,
+                            selectedIconColor = ChernobogText,
+                            selectedTextColor = ChernobogAmberBright,
+                        ),
                     )
                 }
             }

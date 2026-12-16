@@ -13,19 +13,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val ChernobogBackground = Color(0xFF090A0C)
-val ChernobogPanel = Color(0xFF1B1F25)
-val ChernobogPanelRaised = Color(0xFF272C34)
-val ChernobogAmber = Color(0xFFE04B5A)
-val ChernobogAmberBright = Color(0xFFFF8390)
-val ChernobogText = Color(0xFFDCE0E5)
-val ChernobogMuted = Color(0xFF9BA3AE)
-val ChernobogBorder = Color(0xFF39414B)
-val ChernobogSuccess = Color(0xFF57B881)
-val ChernobogDanger = Color(0xFFFF857E)
-internal val ChernobogCharcoal = Color(0xFF111317)
-internal val ChernobogDeepCrimson = Color(0xFF8C1726)
-internal val ChernobogWarning = Color(0xFFD7A64C)
+val ChernobogBackground = Color(0xFF121012)
+val ChernobogPanel = Color(0xFF35191C)
+val ChernobogPanelRaised = Color(0xFF412B31)
+val ChernobogAmber = Color(0xFFFF858E)
+val ChernobogAmberBright = Color(0xFFFFA0A7)
+val ChernobogText = Color(0xFFF3E7E8)
+val ChernobogMuted = Color(0xFFB5B5B5)
+val ChernobogBorder = Color(0xFF684951)
+val ChernobogSuccess = Color(0xFF73CA93)
+val ChernobogDanger = Color(0xFFFF9C80)
+internal val ChernobogCharcoal = Color(0xFF1E1419)
+internal val ChernobogDeepCrimson = Color(0xFF8E2634)
+internal val ChernobogBrandCrimson = Color(0xFFD93642)
+internal val ChernobogWarning = Color(0xFFE7AD55)
 
 private val colors = darkColorScheme(
     primary = ChernobogAmber,
@@ -39,7 +40,7 @@ private val colors = darkColorScheme(
     onSurface = ChernobogText,
     surfaceVariant = ChernobogPanelRaised,
     onSurfaceVariant = ChernobogMuted,
-    outline = Color(0xFF788391),
+    outline = Color(0xFF9A7B84),
     outlineVariant = ChernobogBorder,
     error = ChernobogDanger,
 )
@@ -55,8 +56,8 @@ private val typography = Typography(
     displayLarge = type(48, 52, FontWeight.Black),
     displayMedium = type(42, 48, FontWeight.ExtraBold),
     displaySmall = type(36, 42, FontWeight.ExtraBold),
-    headlineMedium = type(30, 36, FontWeight.Bold),
-    headlineSmall = type(24, 30, FontWeight.Bold),
+    headlineMedium = type(30, 36, FontWeight.Bold).copy(fontFamily = FontFamily.Monospace),
+    headlineSmall = type(24, 30, FontWeight.Bold).copy(fontFamily = FontFamily.Monospace),
     titleLarge = type(22, 28, FontWeight.Bold),
     titleMedium = type(17, 24, FontWeight.SemiBold),
     bodyLarge = type(16, 24),
