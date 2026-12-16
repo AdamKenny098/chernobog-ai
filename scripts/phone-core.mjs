@@ -9,13 +9,26 @@ import { readOllamaStream } from './phone-stream.mjs';
 import { createPhoneInferenceRouter } from './phone-inference-router.mjs';
 import { CHERNOBOG_CONVERSATION_STYLE } from './phone-personality.mjs';
 import { OwnerMemory, MemoryError } from './phone-memory.mjs';
+import { importPhoneConversationArchive, isPhoneSessionId, openPhoneConversationArchive } from './phone-conversation-archive.mjs';
 
-export async function createPhoneCore({ token, dataDir, model = 'gemma3:4b', ollama = 'http://127.0.0.1:11434', fetchModel = fetch, frontend, gateway, authority, speech = 'http://127.0.0.1:3194', fetchUpstream = fetch, desktopUrl, desktopSecret }) {
+export async function createPhoneCore({ token, dataDir, model = 'gemma3:4b', ollama = 'http://127.0.0.1:11434', fetchModel = fetch, frontend, gateway, authority, speech = 'http://127.0.0.1:3194', fetchUpstream = fetch, desktopUrl, desktopSecret, archiveFile }) {
   if (!token || Buffer.byteLength(token) < 32 || !path.isAbsolute(dataDir)) throw new Error('Absolute data directory and 32-byte token required');
   await mkdir(dataDir, { recursive: true, mode: 0o700 });
   const page = await readFile(new URL('../deploy/phone/index.html', import.meta.url));
   const inference = createPhoneInferenceRouter({ desktopUrl, desktopSecret, fetchModel });
   const memory = new OwnerMemory(path.join(dataDir, 'owner-memory'));
+  let archive;
+  try {
+    archive = openPhoneConversationArchive(archiveFile);
+    if (archive) {
+      const inventory = await importPhoneConversationArchive(dataDir, archive);
+      if (inventory.unreadable > 0) throw new Error('Existing Phone Core conversations require migration review');
+    }
+  } catch (error) {
+    archive?.close();
+    memory.close();
+    throw error;
+  }
   let busy = false;
   const server = http.createServer(async (req, res) => {
     const send = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
@@ -37,6 +50,25 @@ export async function createPhoneCore({ token, dataDir, model = 'gemma3:4b', oll
         req.resume();
         res.setHeader('Set-Cookie', `__Host-chernobog=${token}; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200`);
         return send(200, { ok: true });
+      }
+      if (archive && req.method === 'GET') {
+        const target = new URL(req.url, 'http://localhost');
+        if (target.pathname === '/api/conversations') {
+          const query = target.searchParams.get('q') ?? '';
+          const offset = Number(target.searchParams.get('offset') ?? '0');
+          if (query.length > 160 || !Number.isSafeInteger(offset) || offset < 0 || offset > 10000) {
+            return send(400, { error: 'Invalid archive query' });
+          }
+          return send(200, archive.search(query, offset));
+        }
+        if (target.pathname === '/api/conversation') {
+          const session = target.searchParams.get('session');
+          const before = Number(target.searchParams.get('before') ?? Number.MAX_SAFE_INTEGER);
+          if (!isPhoneSessionId(session) || !Number.isSafeInteger(before) || before < 1) {
+            return send(400, { error: 'Invalid archive page' });
+          }
+          return send(200, archive.page(session, before));
+        }
       }
       if (await handlePhoneInterface(req, res, { frontend, speech, fetchUpstream })) return;
       if (req.url === '/api/memories') {
@@ -70,19 +102,29 @@ export async function createPhoneCore({ token, dataDir, model = 'gemma3:4b', oll
         let input;
         try { input = JSON.parse(body); } catch { return send(400, { error: 'Invalid JSON' }); }
         const sessionId = input.sessionId ?? randomUUID();
-        if (!/^(?:sensory-)?[a-f0-9-]{36}$/.test(sessionId) || typeof input.message !== 'string' || !input.message.trim() || input.message.length > 8000) return send(400, { error: 'Invalid message or session' });
+        if (!isPhoneSessionId(sessionId) || typeof input.message !== 'string' || !input.message.trim() || input.message.length > 8000) return send(400, { error: 'Invalid message or session' });
         const filename = path.join(dataDir, `${sessionId}.json`);
         let history = [];
-        try { history = JSON.parse(await readFile(filename, 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-        if (!Array.isArray(history)) throw new Error('Invalid conversation store');
+        if (archive) history = archive.recent(sessionId);
+        else {
+          try { history = JSON.parse(await readFile(filename, 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+          if (!Array.isArray(history)) throw new Error('Invalid conversation store');
+        }
+        async function persistTurns(turns) {
+          if (archive) {
+            archive.append(sessionId, turns);
+            return;
+          }
+          await writeFile(`${filename}.tmp`, JSON.stringify([...history.slice(-24), ...turns]), { mode: 0o600 });
+          await rename(`${filename}.tmp`, filename);
+        }
         let command = memory.command(input.message, history.at(-1)?.memoryTarget);
         if (!command && memory.isRecallQuestion(input.message) && !memory.recall(input.message).length && !history.some(entry => entry.role === 'user' && !entry.memoryCommand && !/^(?:what|why|where|when|how|who|which|can|could|do|did|is|are)\b/i.test(entry.content.trim()) && !entry.content.includes('?') && memory.relevant(input.message, entry.content))) {
           command = { reply: 'I do not have a confirmed saved memory for that. Tell me the fact, or say “Remember that …” if you want it available in future chats.' };
         }
         if (command) {
-          const commandHistory = [...history.slice(-24), { role: 'user', content: input.message.trim(), memoryCommand: true }, { role: 'assistant', content: command.reply, memoryCommand: true, memoryTarget: command.target }];
-          await writeFile(`${filename}.tmp`, JSON.stringify(commandHistory), { mode: 0o600 });
-          await rename(`${filename}.tmp`, filename);
+          await persistTurns([{ role: 'user', content: input.message.trim(), memoryCommand: true },
+            { role: 'assistant', content: command.reply, memoryCommand: true, memoryTarget: command.target }]);
           if (input.stream === true) { res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ type: 'token', text: command.reply }) + '\n' + JSON.stringify({ type: 'done', sessionId, reply: command.reply }) + '\n'); return; }
           return send(200, { sessionId, reply: command.reply, spokenReply: command.reply });
         }
@@ -112,8 +154,8 @@ export async function createPhoneCore({ token, dataDir, model = 'gemma3:4b', oll
           }
         } finally { res.off('close', abort); }
         if (typeof reply !== 'string' || !reply.trim()) throw new Error('Empty model reply');
-        await writeFile(`${filename}.tmp`, JSON.stringify([...history.slice(-24), { role: 'user', content: input.message.trim() }, { role: 'assistant', content: reply, memoryIds: recalled.map(record => record.id) }]), { mode: 0o600 });
-        await rename(`${filename}.tmp`, filename);
+        await persistTurns([{ role: 'user', content: input.message.trim() },
+          { role: 'assistant', content: reply, memoryIds: recalled.map(record => record.id) }]);
         if (streaming) { res.end(JSON.stringify({ type: 'done', sessionId, reply }) + '\n'); return; }
         return send(200, { sessionId, reply, spokenReply: reply });
       } finally { busy = false; }
@@ -125,12 +167,12 @@ export async function createPhoneCore({ token, dataDir, model = 'gemma3:4b', oll
   });
   server.requestTimeout = 150000;
   server.headersTimeout = 15000;
-  server.once('close', () => memory.close());
+  server.once('close', () => { archive?.close(); memory.close(); });
   return server;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const server = await createPhoneCore({ token: process.env.CHERNOBOG_PHONE_TOKEN, dataDir: process.env.CHERNOBOG_PHONE_DATA ?? '/var/lib/chernobog-phone', model: process.env.CHERNOBOG_PHONE_MODEL, ollama: process.env.OLLAMA_URL, frontend: process.env.CHERNOBOG_FRONTEND_URL, gateway: process.env.CHERNOBOG_UNIFICATION_CORE_ORIGIN, authority: process.env.CHERNOBOG_UNIFICATION_OVERSEER_ORIGIN, desktopUrl: process.env.CHERNOBOG_DESKTOP_URL, desktopSecret: process.env.CHERNOBOG_DESKTOP_SECRET });
+  const server = await createPhoneCore({ token: process.env.CHERNOBOG_PHONE_TOKEN, dataDir: process.env.CHERNOBOG_PHONE_DATA ?? '/var/lib/chernobog-phone', model: process.env.CHERNOBOG_PHONE_MODEL, ollama: process.env.OLLAMA_URL, frontend: process.env.CHERNOBOG_FRONTEND_URL, gateway: process.env.CHERNOBOG_UNIFICATION_CORE_ORIGIN, authority: process.env.CHERNOBOG_UNIFICATION_OVERSEER_ORIGIN, desktopUrl: process.env.CHERNOBOG_DESKTOP_URL, desktopSecret: process.env.CHERNOBOG_DESKTOP_SECRET, archiveFile: process.env.CHERNOBOG_PHONE_CONVERSATION_ARCHIVE });
   server.listen(3192, '127.0.0.1');
   const stop = () => { server.close(); server.closeIdleConnections(); setTimeout(() => process.exit(1), 130000).unref(); };
   process.once('SIGTERM', stop);
