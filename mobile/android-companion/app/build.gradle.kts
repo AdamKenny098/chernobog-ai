@@ -9,6 +9,18 @@ val renaissanceCandidateCode = providers.gradleProperty("renaissanceCandidateCod
         ?: error("renaissanceCandidateCode must be an integer of at least 14.")
 }.orNull
 
+val foundryVersionName = providers.gradleProperty("foundryVersionName").orNull
+val foundryVersionCode = providers.gradleProperty("foundryVersionCode").orNull
+require((foundryVersionName == null) == (foundryVersionCode == null)) {
+    "Supply both Foundry version properties."
+}
+require(foundryVersionName == null || (
+    renaissanceCandidateCode == null &&
+        foundryVersionName.length <= 64 &&
+        foundryVersionName.matches(Regex("[0-9]+[.][0-9]+[.][0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?")) &&
+        (foundryVersionCode?.toIntOrNull() ?: 0) > 0
+)) { "Invalid Foundry release version." }
+
 android {
     namespace = "ai.chernobog.companion"
     compileSdk = 37
@@ -17,8 +29,8 @@ android {
         applicationId = "ai.chernobog.companion"
         minSdk = 28
         targetSdk = 36
-        versionCode = renaissanceCandidateCode ?: 13
-        versionName = if (renaissanceCandidateCode == null) "3.1.0-rc.2" else "3.2.0"
+        versionCode = foundryVersionCode?.toInt() ?: renaissanceCandidateCode ?: 13
+        versionName = foundryVersionName ?: if (renaissanceCandidateCode == null) "3.1.0-rc.2" else "3.2.0"
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"

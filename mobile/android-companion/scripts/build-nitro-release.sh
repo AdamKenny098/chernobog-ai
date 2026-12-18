@@ -13,7 +13,7 @@ umask 077
 : "${CHERNOBOG_ANDROID_KEY_PASS:?Provide the signing-key password in the environment}"
 : "${STAGE_PARENT:?Set a private staging directory outside the OTA web root}"
 
-cd "$(dirname "$0")/.."
+cd "${FOUNDRY_ANDROID_DIR:-$(dirname "$0")/..}"
 [[ $(git rev-parse HEAD) = "$EXPECTED_COMMIT" && -z $(git status --porcelain) ]]
 export PATH="$JAVA_HOME/bin:$PATH"
 tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS"
@@ -31,7 +31,13 @@ previous_cert=$("$tools/apksigner" verify --print-certs "$previous_apk" | grep '
 [[ -n $previous_cert ]]
 
 candidate_args=()
-if [[ -n ${RENAISSANCE_CANDIDATE_CODE:-} ]]; then
+release_tasks=(testDebugUnitTest assembleRelease)
+if [[ -n ${FOUNDRY_VERSION_CODE:-} || -n ${FOUNDRY_VERSION_NAME:-} ]]; then
+  : "${FOUNDRY_VERSION_CODE:?Supply the allocated version code}"
+  : "${FOUNDRY_VERSION_NAME:?Supply the approved version name}"
+  candidate_args+=("-PfoundryVersionCode=$FOUNDRY_VERSION_CODE" "-PfoundryVersionName=$FOUNDRY_VERSION_NAME")
+  release_tasks+=(lintRelease)
+elif [[ -n ${RENAISSANCE_CANDIDATE_CODE:-} ]]; then
   : "${CONFIRMED_INSTALLED_VERSION_CODE:?Verify the installed numerical version code on the physical device first}"
   python3 - "$RENAISSANCE_CANDIDATE_CODE" "$CONFIRMED_INSTALLED_VERSION_CODE" "$PREVIOUS_OTA_MANIFEST" <<'PY_GATE'
 import json, sys
@@ -46,7 +52,9 @@ PY_GATE
 fi
 
 # Keep signing passwords out of Gradle and dependency subprocesses.
-env -u CHERNOBOG_ANDROID_KS_PASS -u CHERNOBOG_ANDROID_KEY_PASS bash ./gradlew --no-daemon "${candidate_args[@]}" testDebugUnitTest assembleRelease
+env -u CHERNOBOG_ANDROID_KS_PASS -u CHERNOBOG_ANDROID_KEY_PASS \
+  -u CHERNOBOG_ANDROID_KEYSTORE -u CHERNOBOG_ANDROID_KEY_ALIAS \
+  bash ./gradlew --no-daemon "${candidate_args[@]}" "${release_tasks[@]}"
 unsigned=app/build/outputs/apk/release/app-release-unsigned.apk
 test -f "$unsigned"
 mkdir -p "$STAGE_PARENT"
@@ -70,9 +78,10 @@ package = re.search(r"^package: name='ai\.chernobog\.companion' versionCode='(\d
 assert package, "Wrong application ID or missing package metadata"
 code, name = int(package[1]), package[2]
 assert code > int(previous["versionCode"]), "Version code must increase"
-requested = os.environ.get("RENAISSANCE_CANDIDATE_CODE")
+requested = os.environ.get("FOUNDRY_VERSION_CODE") or os.environ.get("RENAISSANCE_CANDIDATE_CODE")
 if requested:
-    assert code == int(requested) and name == "3.2.0", "Unexpected Renaissance package version"
+    expected_name = os.environ.get("FOUNDRY_VERSION_NAME", "3.2.0")
+    assert code == int(requested) and name == expected_name, "Unexpected APK version"
 filename = f"chernobog-mobile-{code}.apk"
 apk = stage / "candidate.apk"
 with apk.open("rb") as data:

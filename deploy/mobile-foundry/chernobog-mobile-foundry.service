@@ -1,0 +1,10 @@
+[Unit]
+Description=Chernobog Mobile Nitro release worker
+
+[Service]
+Type=oneshot
+UMask=0077
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 %h/.local/lib/chernobog-foundry/foundry.py poll %h/.config/chernobog-foundry/config.json %h/.local/state/chernobog-foundry
+TimeoutStartSec=2h
+NoNewPrivileges=true

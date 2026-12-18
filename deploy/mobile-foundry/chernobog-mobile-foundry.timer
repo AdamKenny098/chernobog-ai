@@ -1,0 +1,11 @@
+[Unit]
+Description=Poll GitHub for approved Chernobog Mobile releases
+
+[Timer]
+OnStartupSec=45s
+OnUnitInactiveSec=3min
+AccuracySec=5s
+Unit=chernobog-mobile-foundry.service
+
+[Install]
+WantedBy=timers.target

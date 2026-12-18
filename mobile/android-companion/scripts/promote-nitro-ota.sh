@@ -36,6 +36,15 @@ certificate() {
   "$signer" verify --print-certs "$1" | grep 'certificate SHA-256 digest:'
 }
 
+verify_served_apk() {
+  local file=$1 digest=$2 served_digest
+  if [[ -n ${FOUNDRY_OTA_VERIFY_BASE:-} ]]; then
+    served_digest=$(curl --fail --silent --show-error --max-time 120 \
+      "$FOUNDRY_OTA_VERIFY_BASE/$file" | sha256sum | cut -d' ' -f1)
+    [[ $served_digest == "$digest" ]]
+  fi
+}
+
 exec 9>"$ota/.publish.lock"
 flock -x 9
 live="$ota/latest.json"
@@ -51,20 +60,29 @@ if [[ $mode == publish ]]; then
   read -r candidate_code candidate_file <<< "$validated"
   [[ $candidate_code -gt $live_code && ! -e "$ota/$candidate_file" && ! -L "$ota/$candidate_file" ]]
   [[ $(certificate "$stage/$candidate_file") == "$live_cert" ]]
-  test ! -e "$stage/previous.json"
-  install -m 600 "$live" "$stage/previous.json"
+  pending_previous=$(mktemp "$stage/.previous.XXXXXX")
+  trap 'rm -f -- "$pending_previous"' EXIT
+  install -m 600 "$live" "$pending_previous"
+  sync -f "$pending_previous"
+  mv -T -- "$pending_previous" "$stage/previous.json"
+  sync -f "$stage"
   pending_apk=$(mktemp "$ota/.pending-apk.XXXXXX")
   trap 'rm -f -- "$pending_apk" "${pending_manifest:-}"' EXIT
   install -m 600 "$stage/$candidate_file" "$pending_apk"
   candidate_hash=$(sha256sum "$stage/$candidate_file" | cut -d' ' -f1)
   printf '%s  %s\n' "$candidate_hash" "$pending_apk" | sha256sum --check --status
+  sync -f "$pending_apk"
   mv -T -- "$pending_apk" "$ota/$candidate_file"
+  sync -f "$ota"
+  verify_served_apk "$candidate_file" "$candidate_hash"
   replacement="$stage/latest.json"
 else
   cmp -s "$live" "$stage/latest.json"
   validated=$(manifest_apk "$stage/previous.json" "$ota")
   read -r previous_code previous_file <<< "$validated"
   [[ $previous_code -lt $live_code && $(certificate "$ota/$previous_file") == "$live_cert" ]]
+  previous_hash=$(sha256sum "$ota/$previous_file" | cut -d' ' -f1)
+  verify_served_apk "$previous_file" "$previous_hash"
   replacement="$stage/previous.json"
 fi
 
@@ -72,5 +90,7 @@ pending_manifest=$(mktemp "$ota/.pending-manifest.XXXXXX")
 trap 'rm -f -- "$pending_manifest"' EXIT
 install -m 600 "$replacement" "$pending_manifest"
 manifest_apk "$pending_manifest" "$ota" >/dev/null
+sync -f "$pending_manifest"
 mv -T -- "$pending_manifest" "$live"
+sync -f "$ota"
 sha256sum "$live"
