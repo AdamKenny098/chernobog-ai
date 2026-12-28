@@ -10,7 +10,7 @@ Development only. Budget €0. No production deployment or OTA authorization.
 | 1 — authority | Partial, fixture verified | Existing paired owner gateway, server-side owner allowlist, fixed read grants, opt-in and lockdown; live revocation and mutations still open |
 | 2 — discovery and registry | Partial, fixture verified | Nitro adapter, bounded fixed systemd/ss/lsblk observations, per-device cache; Docker, persistence and host verification still open |
 | 3 — files | Partial, policy fixture verified | Candidate root projection and logical path rejection; no filesystem operations enabled. Descriptor-level Linux confinement, verified roots, transfers, atomic writes, audit, recycle bin remain open |
-| 4 — services | Pending | Read-only discovery; exact action allowlist and narrowly scoped privileged helper; logs/config sanitized |
+| 4 — services | Partial, fixture verified | Exact observed systemd unit detail allowlist, fixed numeric/status properties and bounded commands; no admin controls, logs/config, Docker or incident history yet |
 | 5 — storage/backup | Partial, receipt fixture verified | Disk/partition metadata and strict backup receipt parser; live publisher, sizing, health, coverage and restore remain pending |
 | 6 — Android | Pending | Native device hub and Files UI; preserve Home/Overseer/navigation |
 | 7 — integration | Pending | Host security, regression, Android build/tests and staging |
@@ -45,3 +45,8 @@ No weakening of systemd protections, shell endpoint, unrestricted Docker access,
 - Files endpoint exposes an unverified root projection only; logical candidate /srv/storage/observatory was selected provisionally to avoid treating all File Browser storage as safe. It is not created or enabled. Path policy is not a filesystem resolver or evidence of confinement; no file content or administrative mutation is exposed.
 - Backup receipt reader requires explicit configuration pointing to /var/lib/chernobog-observatory/backup-receipt.json, root-owned non-writable parent directories and root-owned regular non-writable receipt. Receipt must have version 1, observedAt, and jobs array (id, lastRun, nextRun, outcome, coverage, optional recovery). Recovery requires a passed isolated restore, dated evidence ID, exact backupRunAt matching the job lastRun and complete coverage in recovery.datasets. Fixture results are not Nitro evidence; no publisher installed.
 - Reconstructed exact Android sources in an isolated workspace; cached Gradle 9.6.0 failed before compilation with native-platform.dll initialization error even offline. Android baseline, regression, native UI and Foundry RC remain open. No version bump or release requested.
+
+## Service detail acceptance
+
+- 24 Node test-runner entries passed (includes the original eight capability assertions and existing gateway regression suite): `node --test --test-isolation=none lib/observatory/*.test.mjs tests/unification.test.mjs`.
+- Service detail accepts only exact names in the observed registry and fixed properties, uses no shell, limits output/time/concurrency, and ignores environment/command data. CPU time is cumulative, not CPU utilization. No management commands or logs added; Linux execution remains unverified.
