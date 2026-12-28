@@ -9,9 +9,9 @@ Development only. Budget €0. No production deployment or OTA authorization.
 | 0 — audit and reconciliation | Partial | Foundry asset-only divergence reconciled; live gateway authorization, effective namespace permissions, backup coverage and isolated restore remain open |
 | 1 — authority | Partial, fixture verified | Existing paired owner gateway, server-side owner allowlist, fixed read grants, opt-in and lockdown; live revocation and mutations still open |
 | 2 — discovery and registry | Partial, fixture verified | Nitro adapter, bounded fixed systemd/ss/lsblk observations, per-device cache; Docker, persistence and host verification still open |
-| 3 — files | Pending | Allowlisted managed roots, race-resistant paths, sensitive exclusions, atomic writes, audit, recoverable deletion, bounded transfers |
+| 3 — files | Partial, policy fixture verified | Candidate root projection and logical path rejection; no filesystem operations enabled. Descriptor-level Linux confinement, verified roots, transfers, atomic writes, audit, recycle bin remain open |
 | 4 — services | Pending | Read-only discovery; exact action allowlist and narrowly scoped privileged helper; logs/config sanitized |
-| 5 — storage/backup | Partial | Disk/partition metadata parser and availability states; sizing, health, backup receipts and restore still pending |
+| 5 — storage/backup | Partial, receipt fixture verified | Disk/partition metadata and strict backup receipt parser; live publisher, sizing, health, coverage and restore remain pending |
 | 6 — Android | Pending | Native device hub and Files UI; preserve Home/Overseer/navigation |
 | 7 — integration | Pending | Host security, regression, Android build/tests and staging |
 | 8 — RC | Pending | Foundry development/staging receipts for exact reviewed commit; owner review and separate explicit production approval |
@@ -38,3 +38,10 @@ No weakening of systemd protections, shell endpoint, unrestricted Docker access,
 - Direct Git transport is blocked in this workspace; exact branch files obtained through the GitHub connector, tested locally with the existing installed SQLite dependency. Linux command execution and Android build not verified.
 - New read-only gateway endpoints are disabled by default; deployment configuration would require `CHERNOBOG_OBSERVATORY_ENABLED=1`. No privileged commands, Docker socket access, filesystem access or mutations added. Container and backup adapters report unavailable, not empty or verified.
 - See [host diagnostic procedure](observatory-host-audit.md) for all outstanding host evidence. Do not execute it as a production deployment.
+
+## Additional isolated acceptance
+
+- 21 Node test-runner entries passed (includes the original eight capability assertions and existing gateway regression suite): `node --test --test-isolation=none lib/observatory/*.test.mjs tests/unification.test.mjs`.
+- Files endpoint exposes an unverified root projection only; logical candidate /srv/storage/observatory was selected provisionally to avoid treating all File Browser storage as safe. It is not created or enabled. Path policy is not a filesystem resolver or evidence of confinement; no file content or administrative mutation is exposed.
+- Backup receipt reader requires explicit configuration pointing to /var/lib/chernobog-observatory/backup-receipt.json, root-owned non-writable parent directories and root-owned regular non-writable receipt. Receipt must have version 1, observedAt, and jobs array (id, lastRun, nextRun, outcome, coverage, optional recovery). Recovery requires a passed isolated restore, dated evidence ID, exact backupRunAt matching the job lastRun and complete coverage in recovery.datasets. Fixture results are not Nitro evidence; no publisher installed.
+- Reconstructed exact Android sources in an isolated workspace; cached Gradle 9.6.0 failed before compilation with native-platform.dll initialization error even offline. Android baseline, regression, native UI and Foundry RC remain open. No version bump or release requested.
