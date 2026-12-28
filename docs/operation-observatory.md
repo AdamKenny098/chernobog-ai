@@ -7,11 +7,11 @@ Development only. Budget €0. No production deployment or OTA authorization.
 | Phase | Status | Acceptance evidence required |
 |---|---|---|
 | 0 — audit and reconciliation | Partial | Foundry asset-only divergence reconciled; live gateway authorization, effective namespace permissions, backup coverage and isolated restore remain open |
-| 1 — authority | In progress | Existing capability module and assertions; bind only to authenticated paired owner and explicit device grants; negative authorization tests |
-| 2 — discovery and registry | Pending | Device-scoped bounded observations, unavailable distinguished from empty |
+| 1 — authority | Partial, fixture verified | Existing paired owner gateway, server-side owner allowlist, fixed read grants, opt-in and lockdown; live revocation and mutations still open |
+| 2 — discovery and registry | Partial, fixture verified | Nitro adapter, bounded fixed systemd/ss/lsblk observations, per-device cache; Docker, persistence and host verification still open |
 | 3 — files | Pending | Allowlisted managed roots, race-resistant paths, sensitive exclusions, atomic writes, audit, recoverable deletion, bounded transfers |
 | 4 — services | Pending | Read-only discovery; exact action allowlist and narrowly scoped privileged helper; logs/config sanitized |
-| 5 — storage/backup | Pending | Mount and capacity evidence; recovery evidence not inferred from job success |
+| 5 — storage/backup | Partial | Disk/partition metadata parser and availability states; sizing, health, backup receipts and restore still pending |
 | 6 — Android | Pending | Native device hub and Files UI; preserve Home/Overseer/navigation |
 | 7 — integration | Pending | Host security, regression, Android build/tests and staging |
 | 8 — RC | Pending | Foundry development/staging receipts for exact reviewed commit; owner review and separate explicit production approval |
@@ -30,3 +30,11 @@ Observatory head `25bff5295680ae8b0b64ffbaf5b859ad5b58739f` has two capability c
 - [ ] Explicit owner production approval, then wireless OTA, then S26 acceptance
 
 No weakening of systemd protections, shell endpoint, unrestricted Docker access, or secret exposure. Existing File Browser and network infrastructure are untouched. Do not mark live gates complete using fixture results.
+
+## Isolated acceptance (2026-12-28)
+
+- Node v24.20.0: 14 test-runner entries passed (5 new Observatory tests, existing 8 capability assertions counted as one entry, 8 gateway tests including 1 new Observatory integration test).
+- Command: `node --test --test-isolation=none lib/observatory/capabilities.test.mjs lib/observatory/authority.test.mjs tests/unification.test.mjs`.
+- Direct Git transport is blocked in this workspace; exact branch files obtained through the GitHub connector, tested locally with the existing installed SQLite dependency. Linux command execution and Android build not verified.
+- New read-only gateway endpoints are disabled by default; deployment configuration would require `CHERNOBOG_OBSERVATORY_ENABLED=1`. No privileged commands, Docker socket access, filesystem access or mutations added. Container and backup adapters report unavailable, not empty or verified.
+- See [host diagnostic procedure](observatory-host-audit.md) for all outstanding host evidence. Do not execute it as a production deployment.
