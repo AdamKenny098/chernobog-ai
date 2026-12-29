@@ -24,7 +24,7 @@ PROTECTED = {"chernobog.service", "chernobog-overseer.service", "chernobog-agent
 
 def protected_unit(unit):
     lowered = unit.lower()
-    return unit in PROTECTED or lowered.startswith("systemd-") or any(word in lowered for word in ("foundry", "backup", "observatory-management", "mobile-updates"))
+    return unit in PROTECTED or lowered.startswith(("systemd-", "chernobog-observatory-")) or any(word in lowered for word in ("foundry", "backup", "observatory-management", "mobile-updates"))
 
 
 def validate_policy(policy):

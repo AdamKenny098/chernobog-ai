@@ -1,0 +1,6 @@
+# REVIEW-ONLY drop-in for chernobog-observatory-storage-health.service.
+# Nitro owner observed nvme0n1 SMART PASSED; sda unavailable. Grant only the
+# checked NVMe node, read-only, after separately approved staging verification.
+[Service]
+DevicePolicy=closed
+DeviceAllow=/dev/nvme0n1 r

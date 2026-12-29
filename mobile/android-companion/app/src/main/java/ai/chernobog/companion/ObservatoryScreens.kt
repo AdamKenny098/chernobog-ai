@@ -326,18 +326,19 @@ internal fun ObservatoryScreen(openFiles: () -> Unit) = ObservatoryTheme {
                             }
                             ObservatorySection.Backups -> {
                                 val backups = report.optJSONObject("backups")
-                                item { Text("Live systemd backup status", color = Phosphor) }
+                                item { Text("Live backup execution status", color = Phosphor) }
                                 items(backups.rows("liveJobs")) { entry ->
                                     TerminalLine(entry.text("id") ?: "Backup", (entry.text("outcome") ?: "Unknown") + "\nLast: " + (entry.text("lastRun") ?: "Unknown") + "\nNext: " + (entry.text("nextRun") ?: "Unknown") + "\nCoverage and recovery require separate evidence.")
                                 }
-                                item { Text("Reviewed recovery evidence", color = Phosphor) }
+                                item { Text("Reviewed snapshot and recovery evidence", color = Phosphor) }
                                 if (backups.text("status") != "receipt_reported") item { TerminalLine("Backup evidence unavailable", "No trusted backup receipt was reported.") }
                                 else {
+                                    item { Text("Evidence recorded: " + (backups.text("observedAt") ?: "Unknown"), color = TerminalMuted) }
                                     val entries = backups.rows("entries")
                                     if (entries.isEmpty()) item { TerminalLine("No jobs", "No backup jobs were reported.") }
                                     items(entries) { entry ->
-                                        val recovery = if (entry.optBoolean("recoveryVerified")) "Isolated recovery evidence reported" else "Recovery not verified"
-                                        TerminalLine(entry.text("id") ?: "Backup job", "${entry.text("outcome") ?: "Unknown"} · $recovery\nLast run: ${entry.text("lastRun") ?: "Unknown"}\nNext run: ${entry.text("nextRun") ?: "Unknown"}\nCoverage: ${entry.values("coverage")}")
+                                        val recovery = if (entry.optBoolean("recoveryVerified")) "Isolated checksum-matched restore reported" else "Recovery not verified"
+                                        TerminalLine(entry.text("id") ?: "Backup job", "${entry.text("outcome") ?: "Unknown"} · $recovery\nLast run: ${entry.text("lastRun") ?: "Unknown"}\nNext run: ${entry.text("nextRun") ?: "Unknown"}\nVerified coverage: ${entry.values("coverage")}\nSnapshot: ${entry.text("snapshotAt") ?: "Unknown"}\nRestore evidence: ${entry.optJSONObject("recovery").text("verifiedAt") ?: "Not verified"}")
                                     }
                                 }
                             }

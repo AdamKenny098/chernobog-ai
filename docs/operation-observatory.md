@@ -2,7 +2,42 @@
 
 Development only. Budget €0. No production deployment or OTA authorization.
 
-## Phase tracker (2026-12-29)
+## Final remediation — 2026-12-29 (current acceptance state)
+
+The owner directly tested commit `5dab504673f60d7f529135c15db51094d32dcc09` in a clean Nitro isolated checkout: Linux 13/13, Node 43/43, zero skips; Python 3.14.4, Node v22.22.1. Earlier Android 26/26 and lint zero errors were local build evidence. Nitro owner also reported:
+
+- UID 999/GID 981, CapEff 0, NoNewPrivileges enabled; ProtectHome=yes, ProtectSystem=full. Existing gateway ReadWritePaths: /var/lib/chernobog, /srv/storage/chernobog, /srv/apps/chernobog/current/.next/cache. Existing ReadOnlyPaths: /srv/apps/chernobog/current.
+- /srv/storage is writable by File Browser; previous candidate managed root and private state directory absent. **Retire /srv/storage/observatory permanently as the managed root.** New fixed candidate /srv/chernobog-observatory is outside the shared mount; root-owned non-writable /srv ancestry plus gateway-owned 0700 root required. Private state remains /var/lib/chernobog-observatory-state (0700). No directory created or live configuration changed.
+- /dev/nvme0n1 SMART PASSED; /dev/sda unavailable. This is a manual observation, not an installed collector receipt. Proposed exact read-only NVMe device grant reviewed separately; no gateway block access or broader capability.
+- Homelab and Trade Hall backup jobs successful. Homelab script /usr/local/sbin/homelab-backup.sh references RESTIC_REPOSITORY, RESTIC_PASSWORD, RESTIC_PASSWORD_FILE and --exclude; no EnvironmentFiles reported. Trade Hall user unit chernobog-trade-hall-backup.service, working directory /home/omen/chernobog-trade-hall. Actual backup method/coverage/restore evidence still missing. Do not inspect or disclose credential values.
+- Foundry configured source branch infrastructure/operation-foundry was 12 commits behind 5dab504; zero ahead. No request until the exact reviewed candidate is reachable in that branch. Preserve production release source until review.
+
+### Implemented remediation
+
+- Dedicated Files root /srv/chernobog-observatory, explicit shared storage/application path restriction, trusted parent and state ancestry; stable API root ID retained. Review-only gateway drop-in adds only two private writable paths and two reviewed read-only paths; all feature flags set to 0. No changes to existing sandbox, identity, capabilities, Docker socket or existing services.
+- Separate hardened status-only Trade Hall user-manager publisher/timer, fixed omen identity and unit names, fresh root-owned receipt; no backup invocation, home access, raw configuration, or coverage claim. Fails unavailable if user manager is inaccessible.
+- V2 backup evidence separates exact snapshot/artifact identity, membership evidence, verified datasets and checksum-matched isolated recovery. V1 declarations do not establish recovery. Local bounded Restic membership projection reports only dataset counts; reviewed comprehensive manifest and actual restore remain required. Manual receipt validator/publisher rejects unknown fields and does not execute backups or access repositories. No receipt fabricated.
+- SMART review-only drop-in grants at most /dev/nvme0n1 read-only after owner review; unchanged default DevicePolicy=closed. If unavailable, do not expand permissions. All new Observatory collectors protected from management grants.
+- Non-installing manifest review bundle and installation/rollback runbook. No root install, service restart, production activation or OTA.
+- Local tests: 44/44 Node entries passed; Python 14 fixtures passed and 3 Linux-only unprivileged cases skipped (17 total); Android offline testDebugUnitTest/assembleDebug/lintDebug succeeded, 26/26 JVM tests, lint 0 errors/37 warnings/1 hint, debug APK SHA-256 69DA3928EC01BC015AEFD22AF20BFC435ECC3C43830CE3EE9118983BDC0BF225. Prior Nitro kernel results cover only 5dab504; this new commit requires a fresh isolated fixture run.
+
+### Gates for Nitro acceptance
+
+| Gate | State |
+|---|---|
+| Baseline host identity, negative unauthenticated requests, 5dab504 Linux and Node | Owner-reported PASS; preserve evidence |
+| Exact paired owner authorization and disposable revocation | OPEN |
+| New candidate Linux 17/17 and Node 44/44, Android physical regression | OPEN |
+| Dedicated root/state creation, exclusive ownership, effective namespace rights, protected resources | Staged design; actual approval and verification OPEN |
+| Controlled app mutations, broker isolation/deny-all then fixture grants | OPEN |
+| Trade Hall live receipt and SMART collector under approved sandbox | OPEN |
+| Exact snapshot membership/coverage, isolated checksum restore | OPEN |
+| Foundry source ancestry reconciliation | OPEN; no build requested |
+| Production backend/OTA approval and S26 physical acceptance | NOT authorized |
+
+The complete acceptance and deployment review procedure is [observatory-remediation-acceptance.md](observatory-remediation-acceptance.md). Older audit blocks are historical only. Existing limitations (bounded search/transfers, on-demand thumbnails, metadata-only logs, recursive purge limitation) are still recorded. This is a candidate for isolated Nitro acceptance, not a fully verified production release.
+
+## Historical phase tracker (2026-12-29, superseded by current gates)
 
 | Phase | Status | Acceptance evidence required |
 |---|---|---|

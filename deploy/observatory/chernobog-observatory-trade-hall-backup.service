@@ -1,0 +1,25 @@
+[Unit]
+Description=Chernobog Observatory read-only Trade Hall backup status publisher
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -I /opt/chernobog-observatory/trade_hall_backup.py
+StateDirectory=chernobog-observatory
+StateDirectoryMode=0755
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+LimitFSIZE=65536
+MemoryMax=128M
+TasksMax=16
+TimeoutStartSec=15s

@@ -10,7 +10,7 @@ import re
 import stat
 import sys
 
-ROOT = "/srv/storage/observatory"
+ROOT = "/srv/chernobog-observatory"
 MAX_ENTRIES = 400
 MAX_SCAN = 2000
 MAX_PREVIEW = 32 * 1024
@@ -86,6 +86,16 @@ class ManagedReader:
             raise ValueError("absolute approved root required")
         base = os.open("/", os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
         try:
+            if root == ROOT:
+                # The dedicated root is deliberately outside File Browser's /srv/storage.
+                # Its parent must be controlled by root, not the gateway or another writer.
+                parent = openat2(base, "srv", os.O_PATH | os.O_DIRECTORY, no_xdev=False)
+                try:
+                    info = os.fstat(parent)
+                    if info.st_uid != 0 or info.st_mode & 0o022:
+                        raise PermissionError("unsafe managed-root parent")
+                finally:
+                    os.close(parent)
             # Root itself may be a mount, but no symlink may occur along its path.
             self.root_fd = openat2(base, root.lstrip("/"), os.O_PATH | os.O_DIRECTORY, no_xdev=False)
         finally:

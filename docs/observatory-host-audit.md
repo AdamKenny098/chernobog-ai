@@ -1,3 +1,9 @@
+# Historical Observatory host diagnostic procedures
+
+**Superseded for the current candidate.** Use [Final remediation and Nitro acceptance](observatory-remediation-acceptance.md), which incorporates the latest owner evidence and the relocated Files root. The old /srv/storage/observatory candidate is explicitly retired; do not create or enable it. The material below is retained solely for prior-commit evidence and historical reference, not as instructions to repeat unchanged audits.
+
+---
+
 # Nitro verification — remaining gates and changed code (2026-12-29)
 
 **Read-only collection and isolated fixture testing only. No production deployment, privileged activation, or OTA approval.** Original baseline runbook is retained below for reference, but do not rerun already completed gateway missing/invalid tests, service identity or successful job checks unless the running configuration changes. Owner-reported baseline at commit `577d59b01950e3afded7d34f24836880a70acc41`: Linux 10/10, Node 35/35, Android 25/25, zero lint errors; 3000 and 3192 returned 401 for missing/invalid bearer, 3196 returned 404; UID 999/GID 981, CapEff 0, NNP enabled; Homelab and Trade Hall jobs successful. This is not evidence of valid owner access, revocation, effective namespace permissions, coverage, recovery or the changed implementation.

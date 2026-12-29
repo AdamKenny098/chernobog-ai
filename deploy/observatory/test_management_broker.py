@@ -20,7 +20,9 @@ class BrokerPolicyTest(unittest.TestCase):
         self.assertEqual(plan(policy, request), ["/usr/bin/systemctl", "--no-pager", "restart", "--", "example.service"])
         for override in [{"action": "stop"}, {"resource": "unknown.service"}, {"resource": "--help"}, {"actor": "a\nlog"}, {"action": "restart;id"}]:
             self.assertIsNone(plan(policy, {**request, **override}))
-        for unit in ["chernobog.service", "docker.service", "tailscaled.service", "systemd-resolved.service", "chernobog-mobile-foundry.service"]:
+        for unit in ["chernobog.service", "docker.service", "tailscaled.service", "systemd-resolved.service", "chernobog-mobile-foundry.service",
+                     "chernobog-observatory-docker.service", "chernobog-observatory-storage-health.service",
+                     "chernobog-observatory-trade-hall-backup.service"]:
             with self.assertRaises(ValueError):
                 validate_policy({"version": 1, "systemd": {unit: ["restart"]}, "docker": {}})
 
