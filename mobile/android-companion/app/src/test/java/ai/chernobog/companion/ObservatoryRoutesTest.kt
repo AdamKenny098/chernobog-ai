@@ -19,5 +19,15 @@ class ObservatoryRoutesTest {
             assertNull(observatoryServicePath("nitro", invalid))
         }
     }
+
+    @Test fun managedFileReadRouteUsesEncodedLogicalComponentsOnly() {
+        assertEquals("observatory/devices/nitro/files/managed-storage/list/Shared%20Documents",
+            observatoryFileOperationPath("nitro", "managed-storage", "list", listOf("Shared Documents")))
+        assertNull(observatoryFileOperationPath("nitro", "/etc", "list", emptyList()))
+        assertNull(observatoryFileOperationPath("nitro", "managed-storage", "preview", listOf("..")))
+        assertNull(observatoryFileOperationPath("nitro", "managed-storage", "upload", listOf("file.txt")))
+        assertEquals("observatory/devices/nitro/files/managed-storage/download/readme.txt",
+            observatoryFileOperationPath("nitro", "managed-storage", "download", listOf("readme.txt")))
+    }
 }
 

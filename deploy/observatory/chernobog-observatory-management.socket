@@ -1,0 +1,15 @@
+[Unit]
+Description=Chernobog Observatory restricted management socket
+
+[Socket]
+ListenStream=/run/chernobog-observatory-management.sock
+Accept=yes
+SocketUser=root
+SocketGroup=chernobog
+SocketMode=0660
+MaxConnections=4
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target
+
