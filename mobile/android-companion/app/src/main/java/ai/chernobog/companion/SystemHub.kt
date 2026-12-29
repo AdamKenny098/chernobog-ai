@@ -24,6 +24,8 @@ internal fun SystemHub(
     settings: @Composable () -> Unit,
     companion: @Composable () -> Unit,
     openDiagnostics: () -> Unit,
+    openObservatory: () -> Unit,
+    openFiles: () -> Unit,
 ) {
     var section by rememberSaveable { mutableStateOf(SystemSection.Overview) }
     if (section != SystemSection.Overview) {
@@ -43,6 +45,8 @@ internal fun SystemHub(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         RenaissanceHeading("System")
+        RenaissanceRow("Command Centre", "Registered devices and infrastructure", onOpen = openObservatory)
+        RenaissanceRow("Files", "Managed filesystem roots", onOpen = openFiles)
         FeatureContent({ api.systemTelemetry() }) { report, refresh ->
             TelemetryOverview(report, refresh)
         }
@@ -102,7 +106,7 @@ private fun TelemetryOverview(report: JSONObject, refresh: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text("Nitro", style = MaterialTheme.typography.titleMedium)
             Text(
-                if (timestamp == null) "Observation time unavailable" else if (recent) "Observed $timestamp" else "Stale observation · $timestamp",
+                if (timestamp == null) "Observation time unavailable" else if (recent) "Observed $timestamp" else "Stale observation � $timestamp",
                 color = if (recent) ChernobogMuted else ChernobogWarning, style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -126,7 +130,7 @@ private fun TelemetryOverview(report: JSONObject, refresh: () -> Unit) {
     val received = current.number("receivedBytes")
     val sent = current.number("sentBytes")
     RenaissanceRow("Network", if (received != null && sent != null) {
-        "${formatBytes(received)} received · ${formatBytes(sent)} sent"
+        "${formatBytes(received)} received � ${formatBytes(sent)} sent"
     } else network)
     current.number("uptimeSeconds")?.takeIf { it >= 0 }?.let {
         RenaissanceRow("Uptime", if (it >= 3600) "${(it / 3600).toLong()} hours" else "${(it / 60).toLong()} minutes")
@@ -159,7 +163,7 @@ private fun MetricCard(
     }
     Surface(modifier, color = ChernobogCharcoal, shape = MaterialTheme.shapes.medium) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("$label · 1 hour", style = MaterialTheme.typography.labelMedium, color = ChernobogMuted)
+            Text("$label � 1 hour", style = MaterialTheme.typography.labelMedium, color = ChernobogMuted)
             val percent = current.number(field)?.takeIf { it in 0.0..100.0 }
             Text(percent?.let { "${it.roundToInt()}%" } ?: "Unavailable", style = MaterialTheme.typography.titleLarge)
             if (end == null || records.count { it.value != null } < 2) {
@@ -187,3 +191,5 @@ private fun MetricCard(
         }
     }
 }
+
+

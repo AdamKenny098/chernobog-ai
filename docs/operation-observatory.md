@@ -12,8 +12,8 @@ Development only. Budget €0. No production deployment or OTA authorization.
 | 3 — files | Partial, policy fixture verified | Candidate root projection and logical path rejection; no filesystem operations enabled. Descriptor-level Linux confinement, verified roots, transfers, atomic writes, audit, recycle bin remain open |
 | 4 — services | Partial, fixture verified | Exact observed systemd unit detail allowlist, fixed numeric/status properties and bounded commands; no admin controls, logs/config, Docker or incident history yet |
 | 5 — storage/backup | Partial, receipt fixture verified | Disk/partition metadata and strict backup receipt parser; live publisher, sizing, health, coverage and restore remain pending |
-| 6 — Android | Pending | Native device hub and Files UI; preserve Home/Overseer/navigation |
-| 7 — integration | Pending | Host security, regression, Android build/tests and staging |
+| 6 — Android | Partial, native build verified | Native green Command Centre, service details, disk/network/backup inventory and locked Files roots; browsing/controls still pending |
+| 7 — integration | Partial | Local debug assemble and JVM regression passed; host security and Foundry development/staging still open |
 | 8 — RC | Pending | Foundry development/staging receipts for exact reviewed commit; owner review and separate explicit production approval |
 
 ## Baseline
@@ -50,3 +50,9 @@ No weakening of systemd protections, shell endpoint, unrestricted Docker access,
 
 - 24 Node test-runner entries passed (includes the original eight capability assertions and existing gateway regression suite): `node --test --test-isolation=none lib/observatory/*.test.mjs tests/unification.test.mjs`.
 - Service detail accepts only exact names in the observed registry and fixed properties, uses no shell, limits output/time/concurrency, and ignores environment/command data. CPU time is cumulative, not CPU utilization. No management commands or logs added; Linux execution remains unverified.
+
+## Native Command Centre acceptance — continuation
+
+- Reconstructed exact Android branch sources and recovered Gradle 9.6.0 with isolated writable GRADLE_USER_HOME and shared read-only dependency cache. Offline :app:testDebugUnitTest :app:assembleDebug succeeded after removing reconstruction-only .b64 files. Kotlin daemon access was denied by local sandbox, but compiler fallback succeeded.
+- 24 JVM tests passed (22 existing and 2 new route-validation tests); debug APK SHA-256 B64B291CFFEA4B4786944D6017BDFAEDCAFAC25C56AAE7BF9D431F5A4228E9A7. This is a local debug build, not a Foundry receipt, signed production release or physical acceptance.
+- System retains legacy telemetry/settings/diagnostics and links to native Observatory Command Centre and Files. Modules includes Files. Home, Overseer and primary navigation unchanged. New route construction rejects traversal and non-service suffixes. Root projection displays restricted/unverified states, not fabricated access. No administrative action buttons enabled.

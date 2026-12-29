@@ -169,7 +169,9 @@ fun CompanionNavigation(
                             else -> ConversationPanel(model, state) { navigate(Destination.System) }
                         }
                         Destination.Vault -> VaultScreen(vaultTarget, { vaultTarget = null }) { navigate(Destination.OwnerMemory) }
-                        Destination.System -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion, openDiagnostics = { navigate(Destination.Diagnostics) })
+                        Destination.System -> SystemHub(settings = { ConversationSettings(model, state) }, companion = companion, openDiagnostics = { navigate(Destination.Diagnostics) }, openObservatory = { navigate(Destination.Observatory) }, openFiles = { navigate(Destination.Files) })
+                        Destination.Observatory -> ObservatoryScreen { navigate(Destination.Files) }
+                        Destination.Files -> ObservatoryFilesScreen()
                         Destination.Character -> CharacterScreen { navigate(Destination.CharacterBrowser) }
                         Destination.CharacterBrowser -> LifeModule("Character", "View your existing character, progression, attributes and skills.", listOf("Character sheet" to "character-name", "Class and skills" to "life-class", "Attributes" to "life-attributes", "Achievements" to "life-achievements")) { back() }
                         Destination.Quests -> QuestScreen()
@@ -244,7 +246,7 @@ private fun ConversationPanel(model: ConversationViewModel, state: ConversationS
                 if (state.partialReply.isNotEmpty()) item {
                     Surface(shape = MaterialTheme.shapes.medium, color = ChernobogPanel) {
                         Column(Modifier.padding(16.dp)) {
-                            Text("CHERNOBOG • RESPONDING", style = MaterialTheme.typography.labelSmall, color = ChernobogAmber)
+                            Text("CHERNOBOG  RESPONDING", style = MaterialTheme.typography.labelSmall, color = ChernobogAmber)
                             Text(state.partialReply, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
@@ -258,7 +260,7 @@ private fun ConversationPanel(model: ConversationViewModel, state: ConversationS
             if (state.speaking) TextButton(onClick = model::interrupt) { Text("Stop audio") }
         }
         OutlinedTextField(value = state.draft, onValueChange = model::draft, enabled = !state.busy && !state.recording,
-            placeholder = { Text("Message Chernobog…") }, modifier = Modifier.fillMaxWidth(), maxLines = 4, shape = MaterialTheme.shapes.medium)
+            placeholder = { Text("Message Chernobog.") }, modifier = Modifier.fillMaxWidth(), maxLines = 4, shape = MaterialTheme.shapes.medium)
         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = {
                 requestContinuous = false
@@ -335,3 +337,5 @@ private fun ConversationSettings(model: ConversationViewModel, state: Conversati
         state.error?.let { Text(it, color = ChernobogDanger) }
     }
 }
+
+
