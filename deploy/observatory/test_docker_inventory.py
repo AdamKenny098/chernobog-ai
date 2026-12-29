@@ -25,7 +25,15 @@ class DockerInventoryTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build_receipt(invalid, None, "now")
 
+    def test_explicit_inspection_fields(self):
+        identifier = "c" * 64
+        receipt = build_receipt(row(identifier, "fixture", "running"), None, "2026-12-28T00:00:00Z",
+                                row(identifier, 2, "unless-stopped", "2026-12-27T01:02:03.123456789Z", "healthy"))
+        entry = receipt["containers"][0]
+        self.assertEqual(entry["restartCount"], 2)
+        self.assertEqual(entry["startedAt"], "2026-12-27T01:02:03Z")
+        self.assertEqual(entry["health"], "healthy")
+
 
 if __name__ == "__main__":
     unittest.main()
-

@@ -212,7 +212,12 @@ internal fun ObservatoryScreen(openFiles: () -> Unit) = ObservatoryTheme {
                                 TerminalLine("Safe configuration properties", "Restart: ${config.text("restartPolicy") ?: "Unavailable"}\nProtectSystem: ${config.text("protectSystem") ?: "Unavailable"}\nProtectHome: ${config.text("protectHome") ?: "Unavailable"}\nNoNewPrivileges: ${config.text("noNewPrivileges") ?: "Unavailable"}")
                             }
                             item { ManagementActions(api, selected, unit, false, detail, refresh) }
-                            item { TerminalLine("Log content", "Raw log and configuration content is restricted until a reviewed safe feed is available.") }
+                            item { TerminalLine("Journal event metadata", detail.optJSONObject("journal").text("status") ?: "Unavailable") }
+                            items(detail.optJSONObject("journal").rows("entries").takeLast(50).asReversed()) { event ->
+                                TerminalLine("Severity " + (event.number("priority")?.toInt()?.toString() ?: "?"), event.text("observedAt") ?: "Unknown time")
+                            }
+                            item { Text("Refresh service for recent events. Raw messages are restricted.", color = TerminalMuted) }
+                            item { LiveJournalEvents(api, servicePath) }
                         }
                     }
                 }
@@ -230,7 +235,17 @@ internal fun ObservatoryScreen(openFiles: () -> Unit) = ObservatoryTheme {
                             item { TerminalLine("Memory", terminalBytes(detail.number("memoryBytes"))) }
                             item { TerminalLine("Process count", detail.number("pids")?.toInt()?.toString() ?: "Unavailable") }
                             item { ManagementActions(api, selected, identifier, true, detail, refresh) }
-                            item { TerminalLine("Logs and configuration", "Raw container output and inspect data are restricted.") }
+                            item { TerminalLine("Restart policy", detail.text("restartPolicy") ?: "Unavailable") }
+                            item { TerminalLine("Restart count", detail.number("restartCount")?.toInt()?.toString() ?: "Unavailable") }
+                            item { TerminalLine("Started", detail.text("startedAt") ?: "Unavailable") }
+                            item { TerminalLine("Health check", detail.text("health") ?: "Unavailable") }
+                            item { Text("Sampled container history", color = Phosphor) }
+                            val history = detail.optJSONObject("history")
+                            if (history.text("status") != "observed") item { TerminalLine("History unavailable", "No recorded observations.") }
+                            items(history.rows("observations").takeLast(20).asReversed()) { entry ->
+                                TerminalLine(entry.text("state") ?: "Unknown", (entry.text("observedAt") ?: "Unknown time") + " / CPU " + (entry.number("cpuPercent")?.toString() ?: "?") + "% / " + terminalBytes(entry.number("memoryBytes")))
+                            }
+                            item { TerminalLine("Raw logs and configuration", "Restricted.") }
                         }
                     }
                 }
@@ -289,6 +304,8 @@ internal fun ObservatoryScreen(openFiles: () -> Unit) = ObservatoryTheme {
                                     items(entries) { entry ->
                                         val used = entry.number("usedPercent")?.toInt()?.let { "$it% used" } ?: "Usage unavailable"
                                         TerminalLine(entry.text("name") ?: "Device", "${entry.text("type") ?: "Unknown type"} · ${terminalBytes(entry.number("sizeBytes"))} · $used\n${entry.values("mounts")} · ${terminalBytes(entry.number("availableBytes"))} free")
+                                        TerminalLine("Device state", entry.text("operationalState") ?: "Unavailable")
+                                        if (entry.text("type") == "disk") TerminalLine("SMART health check", (entry.optJSONObject("health").text("status") ?: "Not measured") + " / " + (entry.optJSONObject("health").text("observedAt") ?: "No fresh receipt"))
                                     }
                                 }
                             }
@@ -309,6 +326,11 @@ internal fun ObservatoryScreen(openFiles: () -> Unit) = ObservatoryTheme {
                             }
                             ObservatorySection.Backups -> {
                                 val backups = report.optJSONObject("backups")
+                                item { Text("Live systemd backup status", color = Phosphor) }
+                                items(backups.rows("liveJobs")) { entry ->
+                                    TerminalLine(entry.text("id") ?: "Backup", (entry.text("outcome") ?: "Unknown") + "\nLast: " + (entry.text("lastRun") ?: "Unknown") + "\nNext: " + (entry.text("nextRun") ?: "Unknown") + "\nCoverage and recovery require separate evidence.")
+                                }
+                                item { Text("Reviewed recovery evidence", color = Phosphor) }
                                 if (backups.text("status") != "receipt_reported") item { TerminalLine("Backup evidence unavailable", "No trusted backup receipt was reported.") }
                                 else {
                                     val entries = backups.rows("entries")
@@ -332,37 +354,16 @@ internal fun ObservatoryFilesScreen() = ObservatoryTheme {
     val api = rememberFeatureRequests()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var pendingBytes by remember { mutableStateOf<ByteArray?>(null) }
-    var downloadBusy by remember { mutableStateOf(false) }
-    var downloadStatus by remember { mutableStateOf<String?>(null) }
-    var downloadJob by remember { mutableStateOf<Job?>(null) }
-    val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val bytes = pendingBytes
-        pendingBytes = null
-        if (uri == null || bytes == null) {
-            downloadBusy = false
-            downloadStatus = "Download cancelled."
-        } else scope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri, "w")?.use { it.write(bytes) } ?: error("No output stream")
-                }
-                downloadStatus = "File saved."
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                downloadStatus = "Saving failed. Check the selected file location."
-            } finally { downloadBusy = false }
-        }
-    }
     var device by rememberSaveable { mutableStateOf<String?>(null) }
     var rootId by rememberSaveable { mutableStateOf<String?>(null) }
     var parts by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var preview by rememberSaveable { mutableStateOf<String?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
+    var scanMode by remember { mutableStateOf<String?>(null) }
     var grid by rememberSaveable { mutableStateOf(false) }
     var sort by rememberSaveable { mutableStateOf("Name") }
     var writable by rememberSaveable { mutableStateOf(false) }
+    var largeUpload by rememberSaveable { mutableStateOf(false) }
     var recycle by rememberSaveable { mutableStateOf(false) }
     var selection by remember { mutableStateOf(emptyList<String>()) }
     var form by remember { mutableStateOf<FileForm?>(null) }
@@ -417,10 +418,10 @@ internal fun ObservatoryFilesScreen() = ObservatoryTheme {
     }
     fun back() {
         if (mutationBusy) return
-        downloadJob?.cancel()
         search = ""
         selection = emptyList()
         when {
+            scanMode != null -> scanMode = null
             recycle -> recycle = false
             preview != null -> preview = null
             parts.isNotEmpty() -> parts = ArrayList(parts.dropLast(1))
@@ -461,53 +462,43 @@ internal fun ObservatoryFilesScreen() = ObservatoryTheme {
                             }
                             val id = root.text("id")
                             TerminalLine(root.text("path") ?: "Root", status,
-                                if (root.optBoolean("readable") && id == "managed-storage") ({ rootId = id; writable = root.optBoolean("writable") }) else null)
+                                if (root.optBoolean("readable") && id == "managed-storage") ({ rootId = id; writable = root.optBoolean("writable"); largeUpload = root.optBoolean("largeUpload") }) else null)
                         }
                     }
                 }
             } else {
                 val root = rootId ?: return@Column
                 val file = preview
-                val operation = if (recycle) observatoryRecyclePath(selected, root) else observatoryFileOperationPath(selected, root, if (file == null) "list" else "preview",
+                val operation = if (recycle) observatoryRecyclePath(selected, root)
+                else if (scanMode != null) observatoryFileOperationPath(selected, root, "scan", if (scanMode == "all") emptyList() else parts)
+                else observatoryFileOperationPath(selected, root, if (file == null) "list" else "preview",
                     if (file == null) parts else parts + file)
                 TerminalHeader(if (recycle) "Recycle bin" else if (file == null) "Managed storage" else file, (listOf("/") + parts).joinToString(" / ").replace("/ /", "/"), back = ::back)
                 if (mutationBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 mutationStatus?.let { Text(it, color = TerminalWarning, style = MaterialTheme.typography.bodySmall) }
-                if (file != null && !recycle) {
-                    val downloadPath = observatoryFileOperationPath(selected, root, "download", parts + file)
-                    OutlinedButton(enabled = downloadPath != null && !downloadBusy, onClick = {
-                        if (downloadPath == null) return@OutlinedButton
-                        downloadBusy = true
-                        downloadStatus = "Requesting file…"
-                        downloadJob = scope.launch {
-                            try {
-                                val result = api.get(downloadPath)
-                                val encoded = result.optString("base64", "")
-                                require(result.has("base64") && result.text("name") == file && encoded.length <= 349528)
-                                val bytes = java.util.Base64.getDecoder().decode(encoded)
-                                require(bytes.size <= 262144 && result.number("sizeBytes") == bytes.size.toDouble())
-                                pendingBytes = bytes
-                                downloadStatus = "Choose where to save."
-                                saveFile.launch(file)
-                            } catch (cancelled: CancellationException) {
-                                pendingBytes = null
-                                downloadBusy = false
-                                downloadStatus = "Download cancelled."
-                                throw cancelled
-                            } catch (_: Exception) {
-                                pendingBytes = null
-                                downloadBusy = false
-                                downloadStatus = "Download unavailable. Small-file limit: 256 KiB."
-                            }
-                        }
-                    }) { Text(if (downloadBusy) "Downloading…" else "Download (up to 256 KiB)") }
-                    if (downloadBusy && downloadJob?.isActive == true) TextButton(onClick = { downloadJob?.cancel() }) { Text("Cancel download") }
-                    downloadStatus?.let { Text(it, color = TerminalMuted, style = MaterialTheme.typography.bodySmall) }
+                if (file != null && !recycle) key(selected, root, parts.joinToString("/"), file) {
+                    ObservatoryChunkDownload(api, selected, root, parts + file)
                 }
                 if (operation == null) TerminalLine("Restricted", "The requested path is not a managed path.")
                 else key(operation, revision) {
                     FeatureContent({ api.get(operation) }) { report, refresh ->
-                        if (recycle) {
+                        if (scanMode != null) {
+                            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item { TerminalLine(if (scanMode == "all") "Managed-root search" else "Folder size", terminalBytes(report.number("logicalBytes")) + if (report.optBoolean("truncated")) " (partial, visible files only)" else " (visible files)") }
+                                item { OutlinedTextField(value = search, onValueChange = { search = it.take(128) }, label = { Text("Filter paths") }, singleLine = true) }
+                                item { TextButton(onClick = refresh) { Text("Refresh scan") } }
+                                items(report.rows("entries").filter { it.stringList("components").joinToString("/").contains(search, true) }) { entry ->
+                                    val components = entry.stringList("components")
+                                    TerminalLine(components.joinToString("/"), entry.text("kind") ?: "Entry") {
+                                        if (components.isNotEmpty()) {
+                                            if (entry.text("kind") == "directory") parts = ArrayList(components)
+                                            else { parts = ArrayList(components.dropLast(1)); preview = components.last() }
+                                            scanMode = null; search = ""; selection = emptyList()
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (recycle) {
                             LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 item { TextButton(onClick = refresh) { Text("Refresh recycle bin") } }
                                 if (report.optBoolean("truncated")) item { Text("Recycle result limited.", color = TerminalWarning) }
@@ -539,7 +530,12 @@ internal fun ObservatoryFilesScreen() = ObservatoryTheme {
                                 }
                             }
                         } else {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                item { TextButton(onClick = { scanMode = "all"; search = ""; selection = emptyList() }) { Text("Search managed root") } }
+                                item { TextButton(onClick = { scanMode = "folder"; search = ""; selection = emptyList() }) { Text("Folder size") } }
+                            }
                             if (writable) {
+                                if (largeUpload) key(parts.joinToString("/")) { ObservatoryLargeUpload(api, selected, root, parts) { revision++ } }
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     item { OutlinedButton(enabled = !mutationBusy, onClick = { form = FileForm("mkdir") }) { Text("New folder") } }
                                     item { OutlinedButton(enabled = !mutationBusy, onClick = { form = FileForm("create") }) { Text("New text file") } }

@@ -29,5 +29,12 @@ class ObservatoryRoutesTest {
         assertEquals("observatory/devices/nitro/files/managed-storage/download/readme.txt",
             observatoryFileOperationPath("nitro", "managed-storage", "download", listOf("readme.txt")))
     }
+    @Test fun chunkRoutesRequireRevisionForResumption() {
+        assertEquals("observatory/devices/nitro/files/managed-storage/chunk/0/-/a%20b.txt",
+            observatoryChunkPath("nitro", "managed-storage", listOf("a b.txt"), 0, "-"))
+        assertNull(observatoryChunkPath("nitro", "managed-storage", listOf("a.txt"), 1, "-"))
+        assertNull(observatoryChunkPath("nitro", "managed-storage", listOf(".."), 0, "-"))
+        assertNotNull(observatoryChunkPath("nitro", "managed-storage", listOf("a.txt"), 262144, "a".repeat(64)))
+        assertEquals("observatory/devices/nitro/files/managed-storage/scan", observatoryFileOperationPath("nitro", "managed-storage", "scan", emptyList()))
+    }
 }
-

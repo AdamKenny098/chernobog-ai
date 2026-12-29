@@ -14,18 +14,19 @@ MAX_CONTAINERS = 200
 DOCKER = ["/usr/bin/docker", "--host", "unix:///var/run/docker.sock"]
 PS_FORMAT = '{{json .ID}}\t{{json .Names}}\t{{json .State}}'
 STATS_FORMAT = '{{json .ID}}\t{{json .CPUPerc}}\t{{json .MemPerc}}\t{{json .MemUsage}}\t{{json .PIDs}}'
+INSPECT_FORMAT = '{{json .Id}}\t{{json .RestartCount}}\t{{json .HostConfig.RestartPolicy.Name}}\t{{json .State.StartedAt}}\t{{if .State.Health}}{{json .State.Health.Status}}{{else}}"none"{{end}}'
 ID = re.compile(r"[a-f0-9]{64}")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 STATES = {"created", "running", "paused", "restarting", "removing", "exited", "dead"}
 
 
-def docker_output(args):
+def docker_output(args, timeout=8):
     # The companion systemd unit limits file size and CPU/memory, and the CLI has a hard timeout.
     # Never run a shell, accept a client command, or return raw Docker stderr.
     with tempfile.TemporaryFile() as output:
         subprocess.run(DOCKER + args, check=True, stdout=output, stderr=subprocess.DEVNULL,
                        env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": "/nonexistent"},
-                       timeout=12)
+                       timeout=timeout)
         output.seek(0)
         raw = output.read(LIMIT + 1)
         if len(raw) > LIMIT:
@@ -66,7 +67,7 @@ def memory_bytes(value):
     return amount if amount <= 2**53 - 1 else None
 
 
-def build_receipt(ps, stats, observed_at):
+def build_receipt(ps, stats, observed_at, inspection=None):
     containers = {}
     for identifier, name, state in rows(ps, 3):
         if not ID.fullmatch(identifier) or not NAME.fullmatch(name) or state not in STATES or identifier in containers:
@@ -85,6 +86,25 @@ def build_receipt(ps, stats, observed_at):
             containers[identifier].update(cpuPercent=percent(cpu, 100000), memoryPercent=percent(memory, 100),
                                           memoryBytes=memory_bytes(usage),
                                           pids=int(pids) if re.fullmatch(r"[0-9]{1,7}", pids) else None)
+    if inspection is not None:
+        seen_inspection = set()
+        for line in inspection.splitlines():
+            fields = [json.loads(field) for field in line.split("\t")]
+            if len(fields) != 5:
+                raise ValueError("invalid inspection")
+            identifier, restarts, policy, started, health = fields
+            if not isinstance(identifier, str) or not ID.fullmatch(identifier) or identifier in seen_inspection:
+                raise ValueError("invalid inspection identity")
+            seen_inspection.add(identifier)
+            if len(seen_inspection) > MAX_CONTAINERS:
+                raise ValueError("too many inspection rows")
+            if identifier not in containers:
+                continue
+            containers[identifier].update(
+                restartCount=restarts if type(restarts) is int and 0 <= restarts <= 10000000 else None,
+                restartPolicy=policy if policy in ("no", "always", "unless-stopped", "on-failure") else None,
+                startedAt=started[:19] + "Z" if isinstance(started, str) and re.fullmatch(r"20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z", started) else None,
+                health=health if health in ("none", "starting", "healthy", "unhealthy") else None)
     return {"version": 1, "observedAt": observed_at, "containers": list(containers.values())}
 
 
@@ -119,9 +139,14 @@ def main():
     except (OSError, ValueError, subprocess.SubprocessError):
         stats = None
     observed_at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-    publish(build_receipt(ps, stats, observed_at))
+    try:
+        identifiers = [identifier for identifier, _, _ in rows(ps, 3) if ID.fullmatch(identifier)]
+        inspection = docker_output(["inspect", "--type", "container", "--format", INSPECT_FORMAT, *identifiers]) if identifiers else None
+        receipt = build_receipt(ps, stats, observed_at, inspection)
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        receipt = build_receipt(ps, stats, observed_at)
+    publish(receipt)
 
 
 if __name__ == "__main__":
     main()
-

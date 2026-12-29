@@ -36,11 +36,11 @@ def valid_component(name):
 
 
 def validate(action, parts):
-    if action not in {"list", "metadata", "preview", "download"} or not isinstance(parts, list) or len(parts) > 32:
+    if action not in {"list", "metadata", "preview", "download", "scan", "chunk"} or not isinstance(parts, list) or len(parts) > 32:
         raise ValueError("invalid operation")
     if any(not valid_component(part) for part in parts) or len("/".join(parts)) > 1024:
         raise ValueError("invalid path")
-    if action in {"preview", "download"} and not parts:
+    if action in {"preview", "download", "chunk"} and not parts:
         raise ValueError("file required")
 
 
@@ -118,8 +118,85 @@ class ManagedReader:
                 os.close(parent)
         return openat2(self.root_fd, "/".join(parts) or ".", flags)
 
-    def run(self, action, parts):
+    def scan(self, parts):
+        # Bounded descriptor-relative walk. Excluded/unsafe entries never reveal names.
+        entries, total, visited, partial = [], 0, 0, False
+        def walk(fd, prefix):
+            nonlocal total, visited, partial
+            with os.scandir(fd) as directory:
+                for entry in directory:
+                    visited += 1
+                    if visited > MAX_SCAN or len(entries) >= MAX_ENTRIES:
+                        partial = True
+                        return
+                    path = prefix + [entry.name]
+                    if not valid_component(entry.name) or len(path) > 32 or len("/".join(path)) > 1024:
+                        partial = True
+                        continue
+                    try:
+                        child = openat2(fd, entry.name, os.O_PATH)
+                        try:
+                            info = os.fstat(child)
+                            result = describe(info, entry.name)
+                        finally:
+                            os.close(child)
+                        if result["kind"] == "restricted":
+                            partial = True
+                            continue
+                        if result["kind"] == "file":
+                            total += info.st_size
+                        entries.append({**result, "components": path})
+                        if result["kind"] == "directory":
+                            sub = openat2(fd, entry.name, os.O_RDONLY | os.O_DIRECTORY)
+                            try:
+                                current = os.fstat(sub)
+                                if not safe_inode(current, directory=True) or (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino):
+                                    partial = True
+                                else:
+                                    walk(sub, path)
+                            finally:
+                                os.close(sub)
+                    except OSError:
+                        partial = True
+                    if visited > MAX_SCAN or len(entries) >= MAX_ENTRIES:
+                        partial = True
+                        return
+        fd = self._checked_open(parts, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            if not safe_inode(os.fstat(fd), directory=True):
+                raise PermissionError("restricted directory")
+            walk(fd, parts)
+        finally:
+            os.close(fd)
+        return {"entries": entries, "logicalBytes": total, "truncated": partial,
+                "note": "Logical bytes of visible regular files; restricted or truncated entries are omitted."}
+
+    @staticmethod
+    def revision(info):
+        return hashlib.sha256(f"{info.st_dev}:{info.st_ino}:{info.st_size}:{info.st_mtime_ns}:{info.st_ctime_ns}".encode()).hexdigest()
+
+    def run(self, action, parts, offset=0, revision=None):
         validate(action, parts)
+        if action == "scan":
+            return self.scan(parts)
+        if action == "chunk":
+            if type(offset) is not int or offset < 0 or offset > 2**40 or (revision != "-" and not re.fullmatch(r"[a-f0-9]{64}", revision or "")):
+                raise ValueError("invalid chunk request")
+            if revision == "-" and offset != 0:
+                raise ValueError("initial offset required")
+            fd = self._checked_open(parts, os.O_RDONLY | os.O_NONBLOCK)
+            try:
+                info = os.fstat(fd)
+                version = self.revision(info)
+                if not safe_inode(info) or info.st_size > 2**40 or offset > info.st_size or (revision != "-" and revision != version):
+                    raise PermissionError("file changed or restricted")
+                data = os.pread(fd, MAX_DOWNLOAD, offset)
+                if self.revision(os.fstat(fd)) != version:
+                    raise PermissionError("file changed")
+                return {"name": parts[-1], "offset": offset, "revision": version, "totalBytes": info.st_size,
+                        "base64": base64.b64encode(data).decode("ascii"), "sizeBytes": len(data), "eof": offset + len(data) == info.st_size}
+            finally:
+                os.close(fd)
         if action == "list":
             fd = self._checked_open(parts, os.O_RDONLY | os.O_DIRECTORY)
             try:
@@ -191,11 +268,15 @@ def main():
     try:
         action, *parts = sys.argv[1:]
         with ManagedReader() as reader:
-            print(json.dumps({"ok": True, "data": reader.run(action, parts)}, ensure_ascii=True))
+            if action == "chunk":
+                offset, revision, *parts = parts
+                result = reader.run(action, parts, int(offset), revision)
+            else:
+                result = reader.run(action, parts)
+            print(json.dumps({"ok": True, "data": result}, ensure_ascii=True))
     except (OSError, ValueError, UnicodeError):
         print('{"ok":false}')
 
 
 if __name__ == "__main__":
     main()
-

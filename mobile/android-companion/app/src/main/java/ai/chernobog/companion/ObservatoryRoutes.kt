@@ -41,9 +41,16 @@ private val managedComponent = Regex("[A-Za-z0-9][A-Za-z0-9_. -]{0,127}")
 
 internal fun observatoryFileOperationPath(device: String, root: String, action: String, components: List<String>): String? {
     val prefix = observatoryFilesPath(device) ?: return null
-    if (root != "managed-storage" || action !in setOf("list", "metadata", "preview", "download") || components.size > 32 ||
+    if (root != "managed-storage" || action !in setOf("list", "metadata", "preview", "download", "scan") || components.size > 32 ||
         components.any { !managedComponent.matches(it) || it.endsWith(".") || it.endsWith(" ") } ||
         components.joinToString("/").length > 1024 || (action in setOf("preview", "download") && components.isEmpty())) return null
     val encoded = components.map { URLEncoder.encode(it, StandardCharsets.UTF_8.name()).replace("+", "%20") }
     return (listOf(prefix, root, action) + encoded).joinToString("/")
+}
+
+internal fun observatoryChunkPath(device: String, root: String, components: List<String>, offset: Long, revision: String): String? {
+    val base = observatoryFileOperationPath(device, root, "download", components) ?: return null
+    if (offset !in 0L..(1L shl 40) || !(revision == "-" && offset == 0L) && !Regex("[a-f0-9]{64}").matches(revision)) return null
+    val prefix = observatoryFilesPath(device) + "/$root/"
+    return prefix + "chunk/$offset/$revision/" + base.removePrefix(prefix + "download/")
 }

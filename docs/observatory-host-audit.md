@@ -1,4 +1,69 @@
-# Observatory host diagnostic procedure
+# Nitro verification — remaining gates and changed code (2026-12-29)
+
+**Read-only collection and isolated fixture testing only. No production deployment, privileged activation, or OTA approval.** Original baseline runbook is retained below for reference, but do not rerun already completed gateway missing/invalid tests, service identity or successful job checks unless the running configuration changes. Owner-reported baseline at commit `577d59b01950e3afded7d34f24836880a70acc41`: Linux 10/10, Node 35/35, Android 25/25, zero lint errors; 3000 and 3192 returned 401 for missing/invalid bearer, 3196 returned 404; UID 999/GID 981, CapEff 0, NNP enabled; Homelab and Trade Hall jobs successful. This is not evidence of valid owner access, revocation, effective namespace permissions, coverage, recovery or the changed implementation.
+
+## Run now: one isolated checkout, one verification bundle
+
+Run from the existing isolated audit checkout as the normal non-root Nitro user. Set the exact reviewed candidate SHA; use a fresh isolated checkout if the previous one is dirty. Do not run these commands from a live service checkout. Locked dependencies and native SQLite must exist in the audit checkout (as previously demonstrated). If missing, prepare them only there after review.
+
+```bash
+(
+  set -euo pipefail
+  expected=REPLACE_WITH_EXACT_REVIEWED_SHA
+  [[ "$expected" =~ ^[0-9a-f]{40}$ ]]
+  test "$(id -u)" -ne 0
+  test "$(git rev-parse HEAD)" = "$expected"
+  test -z "$(git status --porcelain --untracked-files=no)"
+  printf 'Reviewed commit %s\n' "$expected"
+  # Re-test changed Linux fixtures using Nitro's normal permissive umask.
+  (umask 0002; PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s deploy/observatory -p 'test_*.py' -v)
+  node --test lib/observatory/*.test.mjs tests/unification.test.mjs
+  printf '\n--- Foundry source (only) and ancestry ---\n'
+  branch=$(python3 - <<'PY'
+import json, pathlib, re
+try:
+    p = pathlib.Path.home() / ".config/chernobog-foundry/config.json"
+    with p.open() as f:
+        branch = json.load(f).get("source_branch")
+    if not isinstance(branch, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./-]{0,159}", branch):
+        raise ValueError("invalid branch")
+    print(branch)
+except (OSError, ValueError):
+    raise SystemExit("BLOCKED: source branch unavailable")
+PY
+  )
+  git check-ref-format "refs/heads/$branch"
+  printf 'Configured Foundry source: %s\n' "$branch"
+  # Fetch only into this isolated checkout, after confirming origin is AdamKenny098/chernobog-ai.
+  git fetch --no-tags origin "refs/heads/$branch:refs/remotes/origin/$branch"
+  if git merge-base --is-ancestor "$expected" "refs/remotes/origin/$branch"; then
+    echo 'PASS: reviewed commit reachable from configured Foundry branch'
+  else
+    echo 'BLOCKED: review release-source branch reconciliation; do not change production configuration'
+  fi
+)
+```
+
+If the branch fetch or ancestry check is blocked, keep the exact SHA and stop before any Foundry request. Do not print the full config. Do not merge/change release source without review. If the isolated checkout has a different commit, fetch the designated Observatory branch and checkout the reviewed SHA **only in that isolated checkout**, preserving the previous test evidence.
+
+## Remaining live evidence, same session
+
+- Confirm which already-tested listener is the actual S26 paired gateway using normal app diagnostics. Record successful valid owner request and endpoint identity, no bearer/token extraction. Pair a disposable test device through the established pairing workflow; revoke only that device; verify a new request fails. Do not revoke S26.
+- Run the descriptor/DAC probe in historical section 2 against the actual gateway PID; include root, candidate managed root and private state directory. Confirm private root ancestry, UID, 0700, no symlinks/mount escapes, no ACL grants/other writers and no sensitive application state. If File Browser or other workloads can write the root or ancestry, lock Files and redesign the root. Do not chmod/chown or modify service settings.
+- Backup evidence: collect actual dataset coverage from the existing local runbook, including Foundry state and relevant application components; restore selected nonsecret test data into a new private scratch directory using the approved existing backup tool, verify checksums/expected records and record evidence ID tied to exact run. Successful backup exit remains insufficient. See historical section 3; do not guess an archive format or restore into a deployed path.
+- Review management broker root-owned exact grants, socket peer UID, protected services, audit location and systemd unit boundaries. Use a harmless disposable fixture only in a dedicated isolated backend, retain deny-all in production. No gateway Docker socket or root service.
+- Controlled staged Files: run existing path/inode and negative tests; test changed search cap/partial and omission of secrets, chunk revision invalidation, pause/resume, wrong-owner session rejection, malformed/oversize chunks, offset conflict, disk-full, interrupted begin/chunk/finish, checksum mismatch, no-overwrite collision, two-session quota, cancellation, orphan reconciliation and audit durability. Test source changed mid-upload and verify destination hash. Use disposable nonsecret files and verify no live data changes. The new upload fixture is not covered by the old Nitro 10/10.
+- Journal/SMART/Docker: confirm fixed receipt schema, missing/stale behavior, safe metadata redaction, actual container state and history; verify isolated unit files with systemd-analyze verify and separately approve exact device read-only grants before enabling the optional SMART collector. No raw log messages, keys, signing state, environment or unrestricted device access. Journal metadata flag, large upload flag and all privileged capabilities remain disabled in production.
+- Verify native Files/Command Centre interactions in a development build, including large upload/download pause, resume, discard, thumbnail limits, progress, errors and revocation. Test normal Home/Overseer/Modules/System. Record results. Android JVM and lint checks do not replace device regression.
+
+## Handoff
+
+Return one table of PASS/FAIL/BLOCKED, date, exact reviewed SHA and observation for each remaining gate. The candidate must not be declared full until identified implementation gaps are addressed and host gates verified. Then owner may request Foundry **development** on the exact reachable commit, followed by staging and explicit owner review. No production comment, backend production rollout, privileges activation or OTA publication is authorized by this procedure.
+
+---
+
+## Historical baseline procedure (retain for reference only)
+
 
 Run on Nitro only, from the existing non-root owner account. Start with sections 1–3 and 5–6 in one session, then return the evidence checklist below. This is a read-only evidence collection procedure, not deployment or release authorization. No service changes, permission changes, credential display, backup extraction into live paths or production writes. Record the date, host, command results, and errors; redact sensitive paths or names as appropriate. Do not paste credentials.
 

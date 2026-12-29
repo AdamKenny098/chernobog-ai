@@ -35,6 +35,27 @@ class WriterPolicyTest(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "linux" and os.geteuid() != 0, "requires unprivileged Linux openat2/renameat2 execution")
 class WriterKernelTest(unittest.TestCase):
+    def test_resumable_upload_confines_staging_and_verifies_digest(self):
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as audit:
+            data = b"x" * 300000
+            identifier = "a" * 32
+            with ManagedReader(root) as reader, ManagedWriter(reader, audit) as writer:
+                self.assertEqual(writer.mutate(request("upload-begin", parts=["large.bin"], uploadId=identifier,
+                    totalBytes=len(data), sha256=hashlib.sha256(data).hexdigest()))["status"], "succeeded")
+                self.assertEqual(writer.mutate(request("upload-chunk", uploadId=identifier, offset=0, content=content(data[:262144])))["offset"], 262144)
+                self.assertEqual(writer.mutate(request("upload-status", uploadId=identifier))["offset"], 262144)
+                self.assertFalse(Path(root, "large.bin").exists())
+                self.assertEqual(writer.mutate({**request("upload-status", uploadId=identifier), "actor": "another-owner"})["status"], "uncertain")
+                self.assertEqual(writer.mutate(request("upload-chunk", uploadId=identifier, offset=0, content=content(b"x")))["status"], "uncertain")
+                self.assertEqual(writer.mutate(request("upload-chunk", uploadId=identifier, offset=262144, content=content(data[262144:])))["offset"], len(data))
+                self.assertEqual(writer.mutate(request("upload-finish", uploadId=identifier))["status"], "succeeded")
+                self.assertEqual(Path(root, "large.bin").read_bytes(), data)
+                second = "b" * 32
+                self.assertEqual(writer.mutate(request("upload-begin", parts=["cancel.bin"], uploadId=second,
+                    totalBytes=1, sha256=hashlib.sha256(b"a").hexdigest()))["status"], "succeeded")
+                self.assertEqual(writer.mutate(request("upload-cancel", uploadId=second))["status"], "succeeded")
+                self.assertFalse(Path(root, "cancel.bin").exists())
+
     def test_atomic_edit_conflict_move_recycle_restore_purge_and_audit(self):
         with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as audit:
             with ManagedReader(root) as reader, ManagedWriter(reader, audit) as writer:
@@ -64,4 +85,3 @@ class WriterKernelTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

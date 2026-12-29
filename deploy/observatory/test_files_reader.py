@@ -30,6 +30,10 @@ class LinuxReaderTest(unittest.TestCase):
             (base / "secret.txt").write_text("hidden")
             (base / "nested").mkdir()
             (base / "nested" / "inside.txt").write_text("nested")
+            # Fixture permissions must not depend on the host's default umask.
+            for path in (secret, base / "notes.txt", base / "secret.txt", base / "nested" / "inside.txt"):
+                path.chmod(0o600)
+            (base / "nested").chmod(0o700)
             (base / "external.txt").symlink_to(secret)
             (base / "escape").symlink_to(outside, target_is_directory=True)
             os.link(secret, base / "hardlink.txt")
@@ -38,6 +42,26 @@ class LinuxReaderTest(unittest.TestCase):
                 self.assertEqual(reader.run("preview", ["notes.txt"])["text"], "approved")
                 self.assertEqual(base64.b64decode(reader.run("download", ["notes.txt"])["base64"]), b"approved")
                 self.assertEqual(reader.run("preview", ["nested", "inside.txt"])["text"], "nested")
+                scan = reader.run("scan", [])
+                self.assertEqual(scan["logicalBytes"], len(b"approvednested"))
+                self.assertTrue(scan["truncated"])
+                self.assertNotIn("secret.txt", [entry["name"] for entry in scan["entries"]])
+                chunk = reader.run("chunk", ["notes.txt"], 0, "-")
+                self.assertEqual(base64.b64decode(chunk["base64"]), b"approved")
+                self.assertTrue(chunk["eof"])
+                with self.assertRaises(PermissionError):
+                    reader.run("chunk", ["notes.txt"], 2, "a" * 64)
+                large = base / "large.bin"
+                large.write_bytes(b"x" * 300000)
+                large.chmod(0o600)
+                first = reader.run("chunk", ["large.bin"], 0, "-")
+                second = reader.run("chunk", ["large.bin"], first["sizeBytes"], first["revision"])
+                self.assertFalse(first["eof"])
+                self.assertTrue(second["eof"])
+                self.assertEqual(len(base64.b64decode(first["base64"]) + base64.b64decode(second["base64"])), 300000)
+                large.write_bytes(b"changed")
+                with self.assertRaises(PermissionError):
+                    reader.run("chunk", ["large.bin"], first["sizeBytes"], first["revision"])
                 entries = {item["name"]: item for item in reader.run("list", [])["entries"]}
                 self.assertNotIn("secret.txt", entries)
                 self.assertEqual(entries["external.txt"]["kind"], "restricted")
@@ -50,4 +74,3 @@ class LinuxReaderTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
