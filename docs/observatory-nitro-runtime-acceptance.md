@@ -1,6 +1,6 @@
 # Nitro Observatory runtime acceptance (isolated)
 
-The backend preparation passed on Nitro for candidate 0dacf8362658ac6387803b5a2195233b2e7bb214: eight helper files, deny-all policy, unit verification zero, both dedicated paths read/execute/write as the existing gateway identity. The active gateway's working directory is a versioned Unification release, not its unrelated current symlink. Neither is modified by this test.
+The backend preparation passed on Nitro for candidate 0dacf8362658ac6387803b5a2195233b2e7bb214: eight helper files, deny-all policy, unit verification zero, both dedicated paths read/execute/write as the existing gateway identity. The active gateway's working directory is a versioned Unification release, not its unrelated current symlink. Neither is modified by this test. Nitro rejected the existing releases ancestry before creating a release. The revised tool uses a new root-owned /srv/chernobog-observatory-releases parent, verifies its ancestry and ACLs, and does not change the existing release tree's ownership or permissions.
 
 ## Run once after the successful preparation
 
@@ -12,8 +12,8 @@ This pins the runtime script to its independently verified commit and checksum, 
   umask 077
   cd "$HOME/observatory-audit.Ilwl9N/source"
   git fetch --no-tags origin refs/heads/infrastructure/observatory-backend-rollout
-  stage=b543923f06193b64089cbd3936bcb9500daa4073
-  digest=215d1e36fe1042b9d322877c187a2526944b00d0af0953eee200828d1f3df4ec
+  stage=640b9b866b7790b0f88736cdbfd7f44212358569
+  digest=4a3e1d002188df1826cd12f760d9b2aeace2ce69f31f4aa735ff3914967b9529
   git merge-base --is-ancestor "$stage" FETCH_HEAD
   work=$(mktemp -d "$HOME/observatory-runtime.XXXXXXXX")
   git show "$stage:deploy/observatory/stage_nitro_runtime.py" > "$work/stage.py"
