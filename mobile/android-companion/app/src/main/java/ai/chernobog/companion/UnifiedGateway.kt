@@ -18,7 +18,7 @@ internal suspend fun gateway(store: SecureCredentialStore, path: String, method:
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 10000
-            connection.readTimeout = if (path == "overseer") 125000 else 15000
+            connection.readTimeout = if (path == "overseer") 125000 else if (method == "POST" && path.startsWith("observatory/")) 40000 else 15000
             connection.requestMethod = method
             connection.setRequestProperty("Authorization", "Bearer " + token)
             connection.setRequestProperty("Accept", "application/json")
@@ -51,3 +51,4 @@ internal suspend fun gateway(store: SecureCredentialStore, path: String, method:
             JSONObject(String(bytes, Charsets.UTF_8)).get("data")
         } finally { connection.disconnect() }
     }
+

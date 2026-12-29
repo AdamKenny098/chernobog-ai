@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.json.JSONArray
 
 private val Phosphor = Color(0xFFA8E6AB)
 private val TerminalBackground = Color(0xFF131A17)
@@ -101,14 +102,60 @@ private fun JSONObject?.values(key: String): String {
         .joinToString(", ").ifBlank { "None listed" }
 }
 
+private fun JSONObject.stringList(key: String): List<String> {
+    val array = optJSONArray(key) ?: return emptyList()
+    return (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
+}
+
+@Composable
+private fun ManagementActions(api: FeatureRequests, device: String, resource: String, container: Boolean, detail: JSONObject, refresh: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var pending by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    val actions = detail.stringList("actions").filter { observatoryManagementPath(device, resource, it, container) != null }
+    if (actions.isEmpty()) TerminalLine("Administration locked", "No exact management grants reported.")
+    else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Authorized actions", color = Phosphor, style = MaterialTheme.typography.titleMedium)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(actions) { action -> OutlinedButton(enabled = !busy, onClick = { pending = action }) { Text(action.replaceFirstChar { it.uppercase() }) } }
+        }
+        result?.let { Text(it, color = TerminalWarning) }
+    }
+    pending?.let { action ->
+        AlertDialog(onDismissRequest = { pending = null }, title = { Text("Confirm $action") },
+            text = { Text("$action $resource? The service state will need to be rechecked.") },
+            confirmButton = { TextButton(onClick = {
+                pending = null
+                val route = observatoryManagementPath(device, resource, action, container) ?: return@TextButton
+                busy = true
+                scope.launch {
+                    try {
+                        val response = api.post(route, JSONObject())
+                        result = when (response.text("status")) {
+                            "succeeded" -> "Command completed. Refresh to confirm the new state."
+                            "failed" -> "Command failed. Recheck before another operation."
+                            else -> "Outcome uncertain. Recheck before retrying."
+                        }
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { result = "Command not confirmed. Recheck the state before retrying." }
+                    finally { busy = false }
+                }
+            }) { Text("Confirm") } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } })
+    }
+    if (result != null && !busy) TextButton(onClick = refresh) { Text("Recheck state") }
+}
+
 @Composable
 internal fun ObservatoryScreen(openFiles: () -> Unit) = ObservatoryTheme {
     val api = rememberFeatureRequests()
     var device by rememberSaveable { mutableStateOf<String?>(null) }
     var service by rememberSaveable { mutableStateOf<String?>(null) }
+    var containerId by rememberSaveable { mutableStateOf<String?>(null) }
     var section by rememberSaveable { mutableStateOf(ObservatorySection.Overview) }
     fun back() {
-        if (service != null) service = null else { device = null; section = ObservatorySection.Overview }
+        if (service != null) service = null else if (containerId != null) containerId = null else { device = null; section = ObservatorySection.Overview }
     }
     BackHandler(enabled = device != null, onBack = ::back)
     Surface(Modifier.fillMaxSize(), color = TerminalBackground) {
@@ -157,10 +204,33 @@ internal fun ObservatoryScreen(openFiles: () -> Unit) = ObservatoryTheme {
                                 val incidents = history.rows("incidents")
                                 if (incidents.isEmpty()) item { TerminalLine("No changes reported", "Not proof of continuous uptime.") }
                                 items(incidents.takeLast(30).asReversed()) { entry ->
-                                    TerminalLine("${entry.text("previous") ?: "Unknown"}  ${entry.text("state") ?: "Unknown"}", entry.text("observedAt") ?: "Time unavailable")
+                                    TerminalLine("${entry.text("previous") ?: "Unknown"} → ${entry.text("state") ?: "Unknown"}", entry.text("observedAt") ?: "Time unavailable")
                                 }
                             }
-                            item { TerminalLine("Administration locked", "Service changes, logs and configuration inspection are not enabled.") }
+                            item {
+                                val config = detail.optJSONObject("configuration")
+                                TerminalLine("Safe configuration properties", "Restart: ${config.text("restartPolicy") ?: "Unavailable"}\nProtectSystem: ${config.text("protectSystem") ?: "Unavailable"}\nProtectHome: ${config.text("protectHome") ?: "Unavailable"}\nNoNewPrivileges: ${config.text("noNewPrivileges") ?: "Unavailable"}")
+                            }
+                            item { ManagementActions(api, selected, unit, false, detail, refresh) }
+                            item { TerminalLine("Log content", "Raw log and configuration content is restricted until a reviewed safe feed is available.") }
+                        }
+                    }
+                }
+            } else if (containerId != null) {
+                val identifier = containerId ?: return@Column
+                val route = observatoryContainerPath(selected, identifier)
+                TerminalHeader("Container", "Observed Docker resource", back = ::back)
+                if (route == null) TerminalLine("Invalid container", "Refresh the inventory.")
+                else key(route) {
+                    FeatureContent({ api.get(route) }) { detail, refresh ->
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item { TerminalHeader(detail.text("name") ?: "Container", detail.text("observedAt"), refresh = refresh) }
+                            item { TerminalLine("Status", detail.text("state") ?: "Unavailable") }
+                            item { TerminalLine("CPU", detail.number("cpuPercent")?.let { "$it%" } ?: "Unavailable") }
+                            item { TerminalLine("Memory", terminalBytes(detail.number("memoryBytes"))) }
+                            item { TerminalLine("Process count", detail.number("pids")?.toInt()?.toString() ?: "Unavailable") }
+                            item { ManagementActions(api, selected, identifier, true, detail, refresh) }
+                            item { TerminalLine("Logs and configuration", "Raw container output and inspect data are restricted.") }
                         }
                     }
                 }
@@ -204,7 +274,9 @@ internal fun ObservatoryScreen(openFiles: () -> Unit) = ObservatoryTheme {
                                     if (entries.isEmpty()) item { TerminalLine("No containers", "No containers were reported.") }
                                     items(entries) { entry ->
                                         val cpu = entry.number("cpuPercent")?.let { String.format(java.util.Locale.getDefault(), "%.1f%% CPU", it) } ?: "CPU unavailable"
-                                        TerminalLine(entry.text("name") ?: "Container", "${entry.text("state") ?: "Status unavailable"} � $cpu � ${terminalBytes(entry.number("memoryBytes"))}")
+                                        val id = entry.text("id")
+                                        TerminalLine(entry.text("name") ?: "Container", "${entry.text("state") ?: "Status unavailable"} · $cpu · ${terminalBytes(entry.number("memoryBytes"))}",
+                                            if (id?.let { observatoryContainerPath(selected, it) } != null) ({ containerId = id }) else null)
                                     }
                                 }
                             }
@@ -216,7 +288,7 @@ internal fun ObservatoryScreen(openFiles: () -> Unit) = ObservatoryTheme {
                                     if (entries.isEmpty()) item { TerminalLine("No drives", "No block devices were reported.") }
                                     items(entries) { entry ->
                                         val used = entry.number("usedPercent")?.toInt()?.let { "$it% used" } ?: "Usage unavailable"
-                                        TerminalLine(entry.text("name") ?: "Device", "${entry.text("type") ?: "Unknown type"} � ${terminalBytes(entry.number("sizeBytes"))} � $used\n${entry.values("mounts")} � ${terminalBytes(entry.number("availableBytes"))} free")
+                                        TerminalLine(entry.text("name") ?: "Device", "${entry.text("type") ?: "Unknown type"} · ${terminalBytes(entry.number("sizeBytes"))} · $used\n${entry.values("mounts")} · ${terminalBytes(entry.number("availableBytes"))} free")
                                     }
                                 }
                             }
@@ -243,7 +315,7 @@ internal fun ObservatoryScreen(openFiles: () -> Unit) = ObservatoryTheme {
                                     if (entries.isEmpty()) item { TerminalLine("No jobs", "No backup jobs were reported.") }
                                     items(entries) { entry ->
                                         val recovery = if (entry.optBoolean("recoveryVerified")) "Isolated recovery evidence reported" else "Recovery not verified"
-                                        TerminalLine(entry.text("id") ?: "Backup job", "${entry.text("outcome") ?: "Unknown"} � $recovery\nLast run: ${entry.text("lastRun") ?: "Unknown"}\nNext run: ${entry.text("nextRun") ?: "Unknown"}\nCoverage: ${entry.values("coverage")}")
+                                        TerminalLine(entry.text("id") ?: "Backup job", "${entry.text("outcome") ?: "Unknown"} · $recovery\nLast run: ${entry.text("lastRun") ?: "Unknown"}\nNext run: ${entry.text("nextRun") ?: "Unknown"}\nCoverage: ${entry.values("coverage")}")
                                     }
                                 }
                             }
@@ -290,13 +362,69 @@ internal fun ObservatoryFilesScreen() = ObservatoryTheme {
     var search by rememberSaveable { mutableStateOf("") }
     var grid by rememberSaveable { mutableStateOf(false) }
     var sort by rememberSaveable { mutableStateOf("Name") }
+    var writable by rememberSaveable { mutableStateOf(false) }
+    var recycle by rememberSaveable { mutableStateOf(false) }
+    var selection by remember { mutableStateOf(emptyList<String>()) }
+    var form by remember { mutableStateOf<FileForm?>(null) }
+    var mutationBusy by remember { mutableStateOf(false) }
+    var mutationStatus by remember { mutableStateOf<String?>(null) }
+    var revision by remember { mutableIntStateOf(0) }
+    val uploadPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && writable) scope.launch {
+            try {
+                val data = withContext(Dispatchers.IO) {
+                    val out = java.io.ByteArrayOutputStream()
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            require(out.size() + n <= 262144)
+                            out.write(buffer, 0, n)
+                        }
+                    } ?: error("No input stream")
+                    val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                        if (it.moveToFirst()) it.getString(0) else null
+                    } ?: "upload.txt"
+                    out.toByteArray() to name
+                }
+                form = FileForm("upload", upload = data.first, uploadName = data.second)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { mutationStatus = "Upload unavailable or exceeds 256 KiB." }
+        }
+    }
+    fun submit(commands: List<JSONObject>) {
+        val selected = device ?: return
+        val root = rootId ?: return
+        val route = observatoryFileMutationPath(selected, root) ?: return
+        if (!writable || mutationBusy || commands.isEmpty()) return
+        form = null
+        mutationBusy = true
+        scope.launch {
+            var completed = 0
+            try {
+                for (command in commands) {
+                    val response = api.post(route, command)
+                    if (response.text("status") != "succeeded") break
+                    completed++
+                }
+                mutationStatus = if (completed == commands.size) "$completed operation(s) confirmed." else "$completed of ${commands.size} confirmed. Recheck before retrying."
+                if (completed == commands.size && commands.any { it.text("action") in setOf("rename", "move", "trash") }) preview = null
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { mutationStatus = "$completed of ${commands.size} confirmed. Result unavailable; recheck before retrying." }
+            finally { mutationBusy = false; selection = emptyList(); revision++ }
+        }
+    }
     fun back() {
+        if (mutationBusy) return
         downloadJob?.cancel()
         search = ""
+        selection = emptyList()
         when {
+            recycle -> recycle = false
             preview != null -> preview = null
             parts.isNotEmpty() -> parts = ArrayList(parts.dropLast(1))
-            rootId != null -> rootId = null
+            rootId != null -> { rootId = null; writable = false }
             else -> device = null
         }
     }
@@ -327,27 +455,30 @@ internal fun ObservatoryFilesScreen() = ObservatoryTheme {
                         items(report.rows("roots")) { root ->
                             val status = when {
                                 root.text("status") == "restricted" -> "Restricted"
+                                root.optBoolean("writable") -> "Managed read/write"
                                 root.optBoolean("readable") -> "Readable"
-                                else -> "Locked - not verified"
+                                else -> "Locked — not verified"
                             }
                             val id = root.text("id")
                             TerminalLine(root.text("path") ?: "Root", status,
-                                if (root.optBoolean("readable") && id == "managed-storage") ({ rootId = id }) else null)
+                                if (root.optBoolean("readable") && id == "managed-storage") ({ rootId = id; writable = root.optBoolean("writable") }) else null)
                         }
                     }
                 }
             } else {
                 val root = rootId ?: return@Column
                 val file = preview
-                val operation = observatoryFileOperationPath(selected, root, if (file == null) "list" else "preview",
+                val operation = if (recycle) observatoryRecyclePath(selected, root) else observatoryFileOperationPath(selected, root, if (file == null) "list" else "preview",
                     if (file == null) parts else parts + file)
-                TerminalHeader(if (file == null) "Managed storage" else file, (listOf("/") + parts).joinToString(" / ").replace("/ /", "/"), back = ::back)
-                if (file != null) {
+                TerminalHeader(if (recycle) "Recycle bin" else if (file == null) "Managed storage" else file, (listOf("/") + parts).joinToString(" / ").replace("/ /", "/"), back = ::back)
+                if (mutationBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                mutationStatus?.let { Text(it, color = TerminalWarning, style = MaterialTheme.typography.bodySmall) }
+                if (file != null && !recycle) {
                     val downloadPath = observatoryFileOperationPath(selected, root, "download", parts + file)
                     OutlinedButton(enabled = downloadPath != null && !downloadBusy, onClick = {
                         if (downloadPath == null) return@OutlinedButton
                         downloadBusy = true
-                        downloadStatus = "Requesting file."
+                        downloadStatus = "Requesting file…"
                         downloadJob = scope.launch {
                             try {
                                 val result = api.get(downloadPath)
@@ -369,17 +500,35 @@ internal fun ObservatoryFilesScreen() = ObservatoryTheme {
                                 downloadStatus = "Download unavailable. Small-file limit: 256 KiB."
                             }
                         }
-                    }) { Text(if (downloadBusy) "Downloading." else "Download (up to 256 KiB)") }
+                    }) { Text(if (downloadBusy) "Downloading…" else "Download (up to 256 KiB)") }
                     if (downloadBusy && downloadJob?.isActive == true) TextButton(onClick = { downloadJob?.cancel() }) { Text("Cancel download") }
                     downloadStatus?.let { Text(it, color = TerminalMuted, style = MaterialTheme.typography.bodySmall) }
                 }
                 if (operation == null) TerminalLine("Restricted", "The requested path is not a managed path.")
-                else key(operation) {
+                else key(operation, revision) {
                     FeatureContent({ api.get(operation) }) { report, refresh ->
-                        if (file != null) {
+                        if (recycle) {
+                            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item { TextButton(onClick = refresh) { Text("Refresh recycle bin") } }
+                                if (report.optBoolean("truncated")) item { Text("Recycle result limited.", color = TerminalWarning) }
+                                val entries = report.rows("entries")
+                                if (entries.isEmpty()) item { TerminalLine("Recycle bin empty", "No complete recoverable records returned.") }
+                                items(entries) { entry ->
+                                    val id = entry.text("trashId") ?: return@items
+                                    TerminalLine(entry.stringList("parts").joinToString("/"), entry.text("kind") ?: "Recycled entry")
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedButton(enabled = !mutationBusy, onClick = { form = FileForm("restore", trashId = id) }) { Text("Restore") }
+                                        if (entry.text("kind") == "file") OutlinedButton(enabled = !mutationBusy, onClick = { form = FileForm("purge", trashId = id) }) { Text("Permanently delete") }
+                                    }
+                                }
+                            }
+                        } else if (file != null) {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                                 item { TextButton(onClick = refresh) { Text("Refresh preview") } }
                                 item { Text(terminalBytes(report.number("sizeBytes")), color = TerminalMuted) }
+                                if (writable && report.has("text") && report.text("sha256") != null) item {
+                                    OutlinedButton(enabled = !mutationBusy, onClick = { form = FileForm("edit", parts + file, report.optString("text"), report.text("sha256")) }) { Text("Edit text") }
+                                }
                                 item {
                                     Surface(color = TerminalPanel, shape = MaterialTheme.shapes.small) {
                                         Text(report.text("text") ?: if (report.has("text")) "(Empty file)" else "Preview unavailable",
@@ -390,6 +539,24 @@ internal fun ObservatoryFilesScreen() = ObservatoryTheme {
                                 }
                             }
                         } else {
+                            if (writable) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    item { OutlinedButton(enabled = !mutationBusy, onClick = { form = FileForm("mkdir") }) { Text("New folder") } }
+                                    item { OutlinedButton(enabled = !mutationBusy, onClick = { form = FileForm("create") }) { Text("New text file") } }
+                                    item { OutlinedButton(enabled = !mutationBusy, onClick = { uploadPicker.launch(arrayOf("*/*")) }) { Text("Upload") } }
+                                    item { OutlinedButton(enabled = !mutationBusy, onClick = { recycle = true; selection = emptyList() }) { Text("Recycle bin") } }
+                                }
+                                if (selection.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    item { TextButton(onClick = { selection = emptyList() }) { Text("Clear ${selection.size}") } }
+                                    if (selection.size == 1) {
+                                        val source = parts + selection[0]
+                                        items(listOf("rename", "move", "compress")) { action ->
+                                            OutlinedButton(enabled = !mutationBusy, onClick = { form = FileForm(action, source) }) { Text(action.replaceFirstChar { it.uppercase() }) }
+                                        }
+                                    }
+                                    item { OutlinedButton(enabled = !mutationBusy, onClick = { form = FileForm("trash", batch = selection.map { parts + it }) }) { Text("Recycle ${selection.size}") } }
+                                }
+                            }
                             OutlinedTextField(value = search, onValueChange = { search = it.take(128) }, label = { Text("Find in folder") },
                                 singleLine = true, modifier = Modifier.fillMaxWidth())
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -408,8 +575,8 @@ internal fun ObservatoryFilesScreen() = ObservatoryTheme {
                             fun action(entry: JSONObject): (() -> Unit)? {
                                 val name = entry.text("name") ?: return null
                                 return when (entry.text("kind")) {
-                                    "directory" -> { { parts = ArrayList(parts + name); search = "" } }
-                                    "file" -> { { preview = name } }
+                                    "directory" -> { { if (!mutationBusy) { parts = ArrayList(parts + name); search = ""; selection = emptyList() } } }
+                                    "file" -> { { if (!mutationBusy) { preview = name; selection = emptyList() } } }
                                     else -> null
                                 }
                             }
@@ -419,7 +586,14 @@ internal fun ObservatoryFilesScreen() = ObservatoryTheme {
                                     "restricted" -> "Restricted"
                                     else -> terminalBytes(entry.number("sizeBytes"))
                                 }
-                                TerminalLine(entry.text("name") ?: "Entry", description, action(entry))
+                                val name = entry.text("name")
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (writable && name != null && entry.text("kind") != "restricted") Checkbox(
+                                        checked = name in selection, enabled = !mutationBusy, onCheckedChange = { checked ->
+                                            selection = if (checked) (selection + name).distinct().take(100) else selection - name
+                                        })
+                                    Box(Modifier.weight(1f)) { TerminalLine(name ?: "Entry", description, action(entry)) }
+                                }
                             }
                             if (ordered.isEmpty()) TerminalLine("No entries", if (search.isBlank()) "No visible entries returned." else "No matching entries in the result.")
                             else if (grid) LazyVerticalGrid(columns = GridCells.Adaptive(140.dp), modifier = Modifier.weight(1f),
@@ -434,5 +608,5 @@ internal fun ObservatoryFilesScreen() = ObservatoryTheme {
             }
         }
     }
+    form?.let { FileMutationForm(it, parts, { form = null }, ::submit) }
 }
-

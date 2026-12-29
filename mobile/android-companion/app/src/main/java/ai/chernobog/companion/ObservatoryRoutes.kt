@@ -19,6 +19,24 @@ internal fun observatoryServicePath(device: String, unit: String): String? =
         unit.takeIf(observatoryUnitName::matches)?.let { "$prefix/services/$it" }
     }
 
+internal fun observatoryContainerPath(device: String, id: String): String? =
+    observatoryDevicePath(device)?.let { prefix ->
+        id.takeIf { Regex("[a-f0-9]{64}").matches(it) }?.let { "$prefix/containers/$it" }
+    }
+
+internal fun observatoryManagementPath(device: String, resource: String, action: String, container: Boolean): String? {
+    val verbs = if (container) setOf("start", "stop", "restart") else setOf("start", "stop", "restart", "enable", "disable")
+    if (action !in verbs) return null
+    val base = if (container) observatoryContainerPath(device, resource) else observatoryServicePath(device, resource)
+    return base?.let { "$it/$action" }
+}
+
+internal fun observatoryFileMutationPath(device: String, root: String): String? =
+    if (root == "managed-storage") observatoryFilesPath(device)?.let { "$it/$root/mutate" } else null
+
+internal fun observatoryRecyclePath(device: String, root: String): String? =
+    if (root == "managed-storage") observatoryFilesPath(device)?.let { "$it/$root/recycle" } else null
+
 private val managedComponent = Regex("[A-Za-z0-9][A-Za-z0-9_. -]{0,127}")
 
 internal fun observatoryFileOperationPath(device: String, root: String, action: String, components: List<String>): String? {
@@ -29,4 +47,3 @@ internal fun observatoryFileOperationPath(device: String, root: String, action: 
     val encoded = components.map { URLEncoder.encode(it, StandardCharsets.UTF_8.name()).replace("+", "%20") }
     return (listOf(prefix, root, action) + encoded).joinToString("/")
 }
-

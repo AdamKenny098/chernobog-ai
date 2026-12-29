@@ -1,6 +1,6 @@
 # Observatory host diagnostic procedure
 
-Run on Nitro only. This is a read-only evidence collection procedure, not deployment or release authorization. No service changes, permission changes, credential display, backup extraction into live paths or production writes. Record the date, host, command results, and errors; redact sensitive paths or names as appropriate. Do not paste credentials.
+Run on Nitro only, from the existing non-root owner account. Start with sections 1–3 and 5–6 in one session, then return the evidence checklist below. This is a read-only evidence collection procedure, not deployment or release authorization. No service changes, permission changes, credential display, backup extraction into live paths or production writes. Record the date, host, command results, and errors; redact sensitive paths or names as appropriate. Do not paste credentials.
 
 ## 1. Gateway authorization and sandbox
 ```bash
@@ -17,7 +17,7 @@ for port in 3192 3000 3196; do
 done
 ```
 
-Record which port is the actual gateway. Expected on that gateway: missing and syntactically valid but unknown bearer rejected (401; an unavailable authority must fail closed). 404 on an unrelated service does not count. Verify valid owner access via existing paired mobile diagnostics, not by extracting a token from the phone or exposing a credential. Verify revocation using a separately paired disposable test device and revoke that test device only; confirm the next request fails without relying on a cached client session. Do not revoke the S26 owner device. Existing evidence from fixture tests does not prove live revocation.
+Record which port is the actual gateway (confirm against the working paired app, not an arbitrary HTTP listener). Expected on that gateway: missing and syntactically valid but unknown bearer rejected (401; an unavailable authority must fail closed). 404 on an unrelated service does not count. Verify valid owner access via existing paired mobile diagnostics, not by extracting a token from the phone or exposing a credential. Verify revocation using a separately paired disposable test device and revoke that test device only; confirm the next request fails without relying on a cached client session. Do not revoke the S26 owner device. Existing evidence from fixture tests does not prove live revocation.
 
 ## 2. Effective browse-root prerequisites
 Mount namespace and DAC evidence, not an unrestricted filesystem test. Run only on the confirmed gateway process. These are permission checks, not file reads or writes. The process UID/GID and supplementary groups are matched; systemd syscall restrictions and application-level access must still be verified through dedicated test endpoints later.
@@ -30,7 +30,7 @@ if [ "$pid" -gt 0 ]; then
   groups=$(sudo awk '/^Groups:/{for(i=2;i<=NF;i++)printf "%s%s",(i==2?"":","),$i}' "/proc/$pid/status")
   groupopt=(--clear-groups)
   [ -z "$groups" ] || groupopt=(--groups "$groups")
-  for path in /srv/storage /srv/storage/observatory /root /etc /home; do
+  for path in /srv/storage /srv/storage/observatory /var/lib/chernobog-observatory-state /root /etc /home; do
     for mode in r x w; do
       if sudo nsenter --target "$pid" --mount -- /usr/bin/setpriv --reuid "$uid" --regid "$gid" "${groupopt[@]}" --no-new-privs /usr/bin/test "-$mode" "$path"; then
         printf '%s %s=yes\n' "$path" "$mode"
@@ -63,3 +63,103 @@ Return gateway HTTP codes, existing valid pairing and disposable-device revocati
 ## 5. Isolated development verification for new helpers (do not deploy)
 
 In a reviewed Observatory checkout, as an unprivileged user, run `python3 -m unittest discover -s deploy/observatory -p 'test_*.py'` and `node --test lib/observatory/*.test.mjs tests/unification.test.mjs`. The openat2 test uses isolated temporary roots, links and a FIFO; the fixture must pass on Linux rather than be skipped. This is separate from real service namespace evidence. Do not run management broker against live resources as part of this test. If the private approved managed root cannot be isolated from File Browser/container writers or sensitive state, leave Files read disabled and revise the root design. Review the proposed Docker collector and management broker systemd units with `systemd-analyze verify` in isolation, record results, and do not install/start them or grant any resources until owner-approved backend deployment review. Docker collector receipt ingestion, SQLite history persistence, file reader and management remain disabled absent explicit server flags and approved host configuration. The broker default policy grants nothing. No new production requests should be submitted to Foundry until the existing release gates are reviewed.
+
+## 6. One-session verification additions (2026-12-29)
+
+Use an isolated checkout of the exact reviewed Observatory commit. This does not replace the live gateway or change any service. Record the full SHA before testing; stop on mismatch or dirty source. Run as the normal Nitro administrator account, never root. The following block may be run from that checkout after confirming its origin and reviewed SHA (replace the placeholder):
+
+```bash
+(
+  set -euo pipefail
+  expected=REPLACE_WITH_REVIEWED_40_CHARACTER_SHA
+  [[ "$expected" =~ ^[0-9a-f]{40}$ ]] || { echo "BLOCKED: set reviewed SHA"; exit 1; }
+  test "$(id -u)" -ne 0
+  test "$(git rev-parse HEAD)" = "$expected"
+  test -z "$(git status --porcelain --untracked-files=no)"
+  printf 'Reviewed commit: %s\n' "$expected"
+  node --version
+  python3 --version
+  PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s deploy/observatory -p 'test_*.py' -v
+  node --test lib/observatory/*.test.mjs tests/unification.test.mjs
+  git status --short --untracked-files=no
+)
+```
+
+If no checkout exists, prepare a **new private scratch checkout** of the reviewed commit instead of changing an active deployment checkout. A missing dependency or tool is BLOCKED, not a reason to run a production install. All Linux-only tests must execute without skips. The Python suite uses temporary directories and inert management fixtures, not the live managed root or real resources. The Node suite may use ephemeral loopback servers and temporary SQLite files.
+
+### 6.1 Root and service baseline (read-only)
+```bash
+printf '\n--- Candidate path ownership and mount ---\n'
+for path in /srv/storage /srv/storage/observatory /var/lib/chernobog-observatory-state /opt/chernobog-observatory; do
+  if sudo test -e "$path"; then
+    sudo stat -c '%F mode=%a uid=%u gid=%g %n' -- "$path"
+    findmnt -T "$path" -n -o TARGET,FSTYPE,OPTIONS
+  else
+    printf '%s: absent (not enabled)\n' "$path"
+  fi
+done
+printf '\n--- Existing infrastructure ---\n'
+systemctl is-active chernobog.service docker.service
+sudo docker ps --format '{{.Names}} {{.State}}'
+systemctl --user is-active chernobog-mobile-foundry.timer
+systemctl --user list-timers chernobog-mobile-foundry.timer --no-pager
+printf '\n--- Foundry source branch only ---\n'
+python3 - <<'PY'
+import json, pathlib, re
+p = pathlib.Path.home() / ".config/chernobog-foundry/config.json"
+try:
+    with p.open() as f:
+        branch = json.load(f).get("source_branch")
+    if isinstance(branch, str) and re.fullmatch(r"[A-Za-z0-9_./-]{1,160}", branch):
+        print("Foundry source_branch:", branch)
+    else:
+        print("BLOCKED: source branch unavailable")
+except (OSError, ValueError):
+    print("BLOCKED: configuration unavailable")
+PY
+```
+
+Never print the full Foundry configuration, environment, signing material, Docker inspect output, logs, or token database. Review locally whether each existing required service remains healthy (File Browser, Homepage, Portainer, Uptime Kuma, Nginx Proxy Manager, AdGuard Home, Audiomuse, Navidrome, Beets, Backup Status, Chernobog Voice). Container names alone do not prove application health. Verify File Browser's /srv/storage mount and effective identity locally, including whether any other container/process can modify the proposed private root or its parents. A private root owned by chernobog (0700), stable trusted ancestry, no other writers/ACL grants, no sensitive content, and private state directory are mandatory. Do not repair with chmod/chown, broad Docker access, or a loosened systemd sandbox. If isolation is not demonstrable, redesign the root outside the shared mount before enabling Files. Confirm effective filesystem rights under the running gateway, not merely the owner shell.
+
+### 6.2 Controlled application-level verification — later isolated staging only
+
+Do not start this section until an isolated backend configuration, throwaway paired device, same unprivileged gateway identity and dedicated scratch managed root have been reviewed. Do not enable flags in production. Review the fixed helper paths and root-owned installation source; do not copy source directly from an unreviewed checkout. The root broker must retain its empty deny-all example until exact harmless fixture grants are approved. Do not grant management of gateway, networking, Docker daemon, backup, update, or security-critical services. Never use a real production container for start/stop testing.
+
+| Gate | Expected evidence |
+|---|---|
+| Authentication | Missing/unknown bearer 401; valid paired owner succeeds; non-owner and revoked disposable device rejected even after cached prior reads. No tokens in evidence. |
+| Lockdown | Master off returns 503; read off never dispatches helper; write off and management off deny mutation. |
+| Path/inode protection | Reject /root, /etc, homes, unknown roots, traversal/double-encoding, symlinks, magic links, hardlinks, FIFO, child mounts and restricted names. No out-of-root bytes returned. Use temporary sentinel fixtures, never actual secrets. |
+| File writes | Create folder and file, edit with correct hash, reject stale hash, upload/download checksum equality, rename/move without overwrite, ZIP integrity, multi-select recycle then restore, confirm purge only for supported entries. Protected destination, oversized/malformed request, unauthorized actor and mismatched confirmation must fail. |
+| Fault handling | Simulate disk-full and interruption in scratch, verify durable requested/result audit, uncertainty surfaced and no automatic retry; ensure restore collision cannot overwrite; verify bounded scans and concurrent requests. |
+| Management | With empty policy, every command denied; grant one harmless isolated fixture and one action only, verify details expose exactly that action, success and actual state after refresh, ungranted actions/targets denied, revoke grant and verify rejection. Record broker peer/permissions and audit evidence. |
+| Containers | Confirm fresh bounded receipt matches observed fixture status/resources. Missing/stale receipt must display unavailable, not empty. No gateway Docker socket access. |
+| Backup | Publish no recovery badge unless isolated restore evidence matches exact run and coverage. Missing/failed/stale receipt is not a recoverability claim. |
+| Regression | Existing Home, Overseer, Modules, System, pairing, existing gateway routes and retained 3.3.2 service behavior; Android Files and Command Centre incl. lock state, cancellation and uncertain outcomes. |
+
+Collect the above on test data only. Rollback/remediation: disable only the affected isolated feature, retain audit evidence, correct reviewed code/design and rerun the failing gate; if scope or actor is uncertain stop. Never retry an uncertain mutation without checking state. Do not restart or reconfigure existing production services to pass these tests.
+
+### 6.3 Backup coverage and recovery receipt
+
+Use section 3 rather than guessing backup tooling. For each job provide the schedule, last run UTC, result, dataset coverage, verification/checksum, and for each recovered dataset the exact run timestamp, restore evidence ID, isolated destination description, expected/observed validation and outcome. Include Chernobog gateway/device pairing and application state, all relevant modules, Foundry counter/receipts/OTA retained manifests (without key material), and managed Files where intended. Review coverage locally; disclose gaps. Do not expose keys, credentials or sensitive file contents. Failed or missing restore evidence remains BLOCKED.
+
+### 6.4 Candidate handoff — no release request in this procedure
+
+1. Reconcile all FAIL/BLOCKED gates and remaining feature gaps in the persistent tracker; do not silently waive a gate.
+2. Confirm the exact reviewed commit's ancestry in the **actual configured Foundry source branch** using a separate checkout with a current fetch. If the branch does not contain it, stop for an explicitly reviewed source-branch reconciliation; do not change Foundry configuration or merge into the live release source casually.
+3. When ready, owner may submit a new `/foundry development FULL_COMMIT_SHA 3.4.0` comment on the existing locked release issue. This runs development tests without production signing, reservation or OTA publication. Record exact SHA, receipt ID and outcome.
+4. Only after development succeeds and review is complete, request separate staging verification. Staging is not production deployment. Backend rollout requires separate owner-reviewed plan, health checks and rollback. No production request without explicit owner approval.
+
+### 6.5 Single returned evidence bundle
+
+Return one redacted report with each item **PASS / FAIL / BLOCKED**, date and relevant observation:
+- reviewed SHA, host identity (nonsecret name), tool versions, Linux and Node test counts/skips;
+- actual gateway port and missing/invalid HTTP codes, paired owner and disposable revocation result;
+- service sandbox UID/groups/no capabilities/no-new-privs and namespace permission checks;
+- private-root ancestry, exclusive writer and sensitive-content review; protected path tests and write/audit fault tests;
+- existing service and Docker receipt health, broker policy/grant and negative tests;
+- backup schedule/coverage/isolated restore evidence;
+- Android regression results, Foundry source branch/ancestry and subsequent development receipt (if initiated separately);
+- every uncovered feature, diagnostic error and remediation decision.
+
+This runbook does not authorize deployment, production mutation, OTA publication or a new Foundry request by itself.

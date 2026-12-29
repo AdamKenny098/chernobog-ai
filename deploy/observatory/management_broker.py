@@ -56,6 +56,18 @@ def plan(policy, request):
     return ["/usr/bin/docker", "--host", "unix:///var/run/docker.sock", action, resource]
 
 
+def describe(policy, request):
+    policy = validate_policy(policy)
+    if not isinstance(request, dict) or set(request) != {"kind", "resource", "action", "actor"}:
+        return []
+    kind, resource, action, actor = (request[key] for key in ("kind", "resource", "action", "actor"))
+    if not all(isinstance(value, str) for value in (kind, resource, action, actor)) or action != "describe" or not ACTOR.fullmatch(actor):
+        return []
+    if kind not in {"systemd", "docker"}:
+        return []
+    return list(dict.fromkeys(policy[kind].get(resource, [])))
+
+
 def root_directory(path, private=False):
     info = os.lstat(path)
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & (0o077 if private else 0o022):
@@ -130,7 +142,10 @@ def serve_connection(connection):
     if not data.endswith(b"\n") or len(data) > 4096:
         return "denied"
     request = json.loads(data)
-    command = plan(trusted_policy(), request)
+    policy = trusted_policy()
+    if isinstance(request, dict) and request.get("action") == "describe":
+        return {"status": "described", "actions": describe(policy, request)}
+    command = plan(policy, request)
     if command is None:
         return "denied"
     return execute_audited(command, request)
@@ -145,9 +160,8 @@ def main():
             status = serve_connection(connection)
         except (OSError, ValueError, KeyError, TypeError):
             status = "denied"
-        connection.sendall(json.dumps({"status": status}, separators=(",", ":")).encode("ascii") + b"\n")
+        connection.sendall(json.dumps(status if isinstance(status, dict) else {"status": status}, separators=(",", ":")).encode("ascii") + b"\n")
 
 
 if __name__ == "__main__":
     main()
-

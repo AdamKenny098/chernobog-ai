@@ -1,8 +1,14 @@
 import unittest
-from management_broker import validate_policy, plan
+from management_broker import validate_policy, plan, describe
 
 
 class BrokerPolicyTest(unittest.TestCase):
+    def test_description_only_returns_exact_grants(self):
+        policy = {"version": 1, "systemd": {"example.service": ["restart"]}, "docker": {}}
+        request = {"kind": "systemd", "resource": "example.service", "action": "describe", "actor": "owner"}
+        self.assertEqual(describe(policy, request), ["restart"])
+        self.assertEqual(describe(policy, {**request, "resource": "unknown.service"}), [])
+        self.assertIsNone(plan(policy, request))
     def test_empty_policy_never_grants_any_operation(self):
         policy = {"version": 1, "systemd": {}, "docker": {}}
         request = {"kind": "systemd", "resource": "example.service", "action": "restart", "actor": "paired-owner"}
@@ -30,4 +36,3 @@ class BrokerPolicyTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
