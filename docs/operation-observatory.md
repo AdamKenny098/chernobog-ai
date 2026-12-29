@@ -8,7 +8,7 @@ Development only. Budget €0. No production deployment or OTA authorization.
 |---|---|---|
 | 0 — audit and reconciliation | Partial | Foundry asset-only divergence reconciled; live gateway authorization, effective namespace permissions, backup coverage and isolated restore remain open |
 | 1 — authority | Partial, fixture verified | Existing paired owner gateway, server-side owner allowlist, fixed read grants, opt-in and lockdown; live revocation and mutations still open |
-| 2 — discovery and registry | Partial, fixture verified | Nitro adapter, bounded fixed systemd/ss/lsblk observations, per-device cache; Docker, persistence and host verification still open |
+| 2 — discovery and registry | Partial, fixture verified | Nitro adapter, bounded fixed systemd/ss/lsblk observations, per-device cache, Docker receipt ingestion and proposed periodic collector; host deployment and durable registry open |
 | 3 — files | Partial, policy fixture verified | Candidate root projection and logical path rejection; no filesystem operations enabled. Descriptor-level Linux confinement, verified roots, transfers, atomic writes, audit, recycle bin remain open |
 | 4 — services | Partial, fixture verified | Exact observed systemd unit detail allowlist, fixed numeric/status properties and bounded commands; no admin controls, logs/config, Docker or incident history yet |
 | 5 — storage/backup | Partial, receipt fixture verified | Disk/partition metadata and strict backup receipt parser; live publisher, sizing, health, coverage and restore remain pending |
@@ -56,3 +56,8 @@ No weakening of systemd protections, shell endpoint, unrestricted Docker access,
 - Reconstructed exact Android branch sources and recovered Gradle 9.6.0 with isolated writable GRADLE_USER_HOME and shared read-only dependency cache. Offline :app:testDebugUnitTest :app:assembleDebug succeeded after removing reconstruction-only .b64 files. Kotlin daemon access was denied by local sandbox, but compiler fallback succeeded.
 - 24 JVM tests passed (22 existing and 2 new route-validation tests); debug APK SHA-256 B64B291CFFEA4B4786944D6017BDFAEDCAFAC25C56AAE7BF9D431F5A4228E9A7. This is a local debug build, not a Foundry receipt, signed production release or physical acceptance.
 - System retains legacy telemetry/settings/diagnostics and links to native Observatory Command Centre and Files. Modules includes Files. Home, Overseer and primary navigation unchanged. New route construction rejects traversal and non-service suffixes. Root projection displays restricted/unverified states, not fabricated access. No administrative action buttons enabled.
+
+## Docker inventory acceptance — continuation
+
+- 26 Node test-runner entries and 2 Python collector fixture tests passed. The Node reader accepts only a fixed root-owned receipt path (`/var/lib/chernobog-observatory/docker-receipt.json`), limits schema/bytes/rows, rejects stale/future/invalid/duplicate entries, and returns only explicit metadata and resource readings. Enable ingestion only via `CHERNOBOG_OBSERVATORY_DOCKER_RECEIPT` pointing to that exact path.
+- Proposed root-owned one-shot publisher uses fixed Docker ps/stats read-only CLI arguments, no request endpoint, no client commands, no shell, and no gateway Docker socket access. Bounded unit and timer are source files only: not installed or started. Docker CLI and systemd sandbox behavior on Nitro remain unverified. Root collector code/install location must be reviewed and protected against modification before activation. Container control remains locked.
