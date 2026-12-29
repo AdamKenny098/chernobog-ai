@@ -5,6 +5,51 @@ const pairedPaths = new Map([
   ['work-schedule/alkimii-roster', 'POST'],
 ]);
 
+const observatoryPrefix = '/api/unification/v1/observatory';
+const inObservatory = path => path === observatoryPrefix || path.startsWith(observatoryPrefix + '/');
+
+// Match only the current Android/API contract. Resource existence, permissions,
+// pairing, revocation and operation grants are always checked by the gateway.
+function observatoryMethod(path) {
+  const segments = path.slice(observatoryPrefix.length + 1).split('/');
+  const [collection, device, area, resource, action, ...tail] = segments;
+  if (collection !== 'devices') return null;
+  if (segments.length === 1) return 'GET';
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(device)) return null;
+  if (segments.length === 2) return 'GET';
+  if (area === 'files') {
+    if (segments.length === 3) return 'GET';
+    if (resource !== 'managed-storage') return null;
+    if (action === 'mutate' || action === 'recycle')
+      return tail.length === 0 ? (action === 'mutate' ? 'POST' : 'GET') : null;
+    if (!['list', 'metadata', 'scan', 'preview', 'download', 'chunk'].includes(action)) return null;
+    let parts = tail;
+    if (action === 'chunk') {
+      const [offset, revision, ...file] = tail;
+      if (!/^\d{1,13}$/.test(offset ?? '') || Number(offset) > 2**40 ||
+          !(revision === '-' && Number(offset) === 0) && !/^[a-f0-9]{64}$/.test(revision ?? '')) return null;
+      parts = file;
+    }
+    if (['preview', 'download', 'chunk'].includes(action) && !parts.length) return null;
+    if (parts.length > 32) return null;
+    // Android emits canonical %20 for spaces. No encoded delimiters, dot
+    // segments, double encoding, or alternate interpretations of the path.
+    const decoded = parts.map(part => part.replaceAll('%20', ' '));
+    if (decoded.join('/').length > 1024 || decoded.some(part =>
+      !/^[A-Za-z0-9][A-Za-z0-9_. -]{0,127}$/.test(part) || /[. ]$/.test(part))) return null;
+    return 'GET';
+  }
+  if (area === 'services' && /^[A-Za-z0-9_][A-Za-z0-9_@.:-]{0,150}\.service$/.test(resource ?? '')) {
+    if (segments.length === 4 || (segments.length === 5 && action === 'journal')) return 'GET';
+    if (segments.length === 5 && ['start', 'stop', 'restart', 'enable', 'disable'].includes(action)) return 'POST';
+  }
+  if (area === 'containers' && /^[a-f0-9]{64}$/.test(resource ?? '')) {
+    if (segments.length === 4) return 'GET';
+    if (segments.length === 5 && ['start', 'stop', 'restart'].includes(action)) return 'POST';
+  }
+  return null;
+}
+
 function loopback(value) {
   const url = new URL(value);
   if (url.protocol !== 'http:' || !['127.0.0.1', '[::1]'].includes(url.hostname) ||
@@ -15,20 +60,33 @@ function loopback(value) {
 }
 
 export async function relayPairedPhoneRequest(req, res, { gateway, authority, fetchUpstream = fetch }) {
-  const target = new URL(req.url, 'http://localhost');
-  const pairedPrefix = '/api/personal-assistance/mobile/';
-  const moduleRoute = /^\/api\/unification\/v1\/[a-z][a-z-]*(?:\/[a-f0-9-]{36})?$/.test(target.pathname);
-  const pairedRoute = target.pathname.startsWith(pairedPrefix) &&
-    pairedPaths.get(target.pathname.slice(pairedPrefix.length)) === req.method;
-  const origin = moduleRoute && ['GET', 'POST', 'PUT', 'DELETE'].includes(req.method) ? gateway :
-    pairedRoute ? authority : null;
-  if (!origin) return false;
-
   const send = (status, data) => {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(data);
     return true;
   };
+  const raw = req.url;
+  if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//') ||
+      /[\\#\u0000-\u0020\u007f]/.test(raw)) return send(400, '{"ok":false,"error":"invalid_path"}');
+  const rawPath = raw.split('?')[0];
+  const target = new URL(raw, 'http://localhost');
+  const pairedPrefix = '/api/personal-assistance/mobile/';
+  const moduleRoute = /^\/api\/unification\/v1\/[a-z][a-z-]*(?:\/[a-f0-9-]{36})?$/.test(target.pathname);
+  const pairedRoute = target.pathname.startsWith(pairedPrefix) &&
+    pairedPaths.get(target.pathname.slice(pairedPrefix.length)) === req.method;
+  const observatory = inObservatory(rawPath) || inObservatory(target.pathname);
+  // Never allow URL normalization to turn a traversal into another relay route.
+  if ((observatory || moduleRoute || pairedRoute) && rawPath !== target.pathname)
+    return send(400, '{"ok":false,"error":"invalid_path"}');
+  if (observatory) {
+    if (raw.includes('?')) return send(400, '{"ok":false,"error":"unsupported_query"}');
+    const method = observatoryMethod(rawPath);
+    if (!method) return send(404, '{"ok":false,"error":"observatory_route_missing"}');
+    if (method !== req.method) return send(405, '{"ok":false,"error":"method_not_allowed"}');
+  }
+  const origin = observatory || (moduleRoute && ['GET', 'POST', 'PUT', 'DELETE'].includes(req.method)) ? gateway :
+    pairedRoute ? authority : null;
+  if (!origin) return false;
   if (target.search) return send(400, '{"ok":false,"error":"unsupported_query"}');
   try {
     const headers = { Accept: 'application/json' };
