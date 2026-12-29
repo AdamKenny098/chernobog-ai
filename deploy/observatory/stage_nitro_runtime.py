@@ -19,7 +19,7 @@ import uuid
 
 SHA = "0dacf8362658ac6387803b5a2195233b2e7bb214"
 REPO = pathlib.Path("/home/omen/observatory-audit.Ilwl9N/source")
-RELEASES = pathlib.Path("/srv/apps/chernobog/releases")
+RELEASES = pathlib.Path("/srv/chernobog-observatory-releases")
 MANAGED = pathlib.Path("/srv/chernobog-observatory")
 STATE = pathlib.Path("/var/lib/chernobog-observatory-state")
 PREPARATION = pathlib.Path("/var/lib/chernobog-observatory/backend-preparation-_ugs5ae4")
@@ -77,10 +77,14 @@ def preflight():
             for path in (MANAGED, STATE, RELEASES):
                 require(os.path.commonpath([source, path]) not in (source, str(path)),
                         f"configured container mount overlaps {path}")
-    for p in (RELEASES, *RELEASES.parents):
+    for p in RELEASES.parents:
         i = p.lstat()
         require(stat.S_ISDIR(i.st_mode) and i.st_uid == 0 and not i.st_mode & 0o022,
                 f"untrusted releases ancestry: {p}")
+        require(not any(a.startswith("system.posix_acl") for a in os.listxattr(p, follow_symlinks=False)),
+                f"release parent ACL requires review: {p}")
+    if os.path.lexists(RELEASES):
+        verify_dir(RELEASES, 0, 0, 0o755)
     report_path = PREPARATION / "report.json"
     i = report_path.lstat()
     require(stat.S_ISREG(i.st_mode) and i.st_uid == 0 and not i.st_mode & 0o077, "unsafe preparation receipt")
@@ -105,11 +109,16 @@ def preflight():
     require((REPO / ".next/BUILD_ID").is_file(), "backend build missing")
     size = int(out(*as_omen("du", "-sk", REPO / ".next", REPO / "node_modules"), text=True).splitlines()[0].split()[0])
     size += int(out(*as_omen("du", "-sk", REPO / "node_modules"), text=True).split()[0])
-    require(shutil.disk_usage(RELEASES).free > (size * 1024 * 2 + 1024**3), "insufficient release storage")
+    require(shutil.disk_usage(RELEASES.parent).free > (size * 1024 * 2 + 1024**3), "insufficient release storage")
     return report
 
 
 def stage_release():
+    if not os.path.lexists(RELEASES):
+        RELEASES.mkdir(mode=0o700)
+        os.chown(RELEASES, 0, 0)
+        os.chmod(RELEASES, 0o755)
+    verify_dir(RELEASES, 0, 0, 0o755)
     name = "observatory-" + SHA[:12] + "-" + secrets.token_hex(4)
     release = RELEASES / name
     owner = pathlib.Path("/home/omen").stat().st_uid
