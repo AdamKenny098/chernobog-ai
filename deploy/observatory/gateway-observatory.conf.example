@@ -1,0 +1,17 @@
+# REVIEW-ONLY systemd drop-in for chernobog.service. Do not copy into /etc
+# or restart the live gateway without separate explicit owner approval.
+# Provision new private paths before a reviewed staging/production installation.
+[Service]
+ReadWritePaths=/srv/chernobog-observatory /var/lib/chernobog-observatory-state
+ReadOnlyPaths=/opt/chernobog-observatory /var/lib/chernobog-observatory
+Environment=CHERNOBOG_OBSERVATORY_ENABLED=0
+Environment=CHERNOBOG_OBSERVATORY_FILES_READ_ENABLED=0
+Environment=CHERNOBOG_OBSERVATORY_FILES_WRITE_ENABLED=0
+Environment=CHERNOBOG_OBSERVATORY_LARGE_UPLOAD_ENABLED=0
+Environment=CHERNOBOG_OBSERVATORY_MANAGEMENT_ENABLED=0
+Environment=CHERNOBOG_OBSERVATORY_JOURNAL_METADATA_ENABLED=0
+Environment=CHERNOBOG_OBSERVATORY_HISTORY_DB=/var/lib/chernobog-observatory-state/history.sqlite
+Environment=CHERNOBOG_OBSERVATORY_DOCKER_RECEIPT=/var/lib/chernobog-observatory/docker-receipt.json
+Environment=CHERNOBOG_OBSERVATORY_BACKUP_RECEIPT=/var/lib/chernobog-observatory/backup-receipt.json
+Environment=CHERNOBOG_OBSERVATORY_TRADE_HALL_BACKUP_RECEIPT=/var/lib/chernobog-observatory/trade-hall-backup-live.json
+Environment=CHERNOBOG_OBSERVATORY_STORAGE_HEALTH_RECEIPT=/var/lib/chernobog-observatory/storage-health.json

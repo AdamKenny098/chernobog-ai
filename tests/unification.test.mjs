@@ -31,6 +31,18 @@ test('rejects unauthenticated and non-owner devices', async () => {
   assert.equal((await request('missing')).status, 404);
 });
 
+test('Observatory remains behind paired gateway authentication and explicit feature flag', async () => {
+  const enabled = { ...env, CHERNOBOG_OBSERVATORY_ENABLED: '1' };
+  assert.equal((await request('observatory/devices', 'GET', null, enabled, () => null)).status, 401);
+  assert.equal((await request('observatory/devices', 'GET', null, enabled, () => ({ deviceId: 'other' }))).status, 403);
+  assert.equal((await request('observatory/devices')).status, 503);
+  assert.equal((await request('observatory/devices/nitro', 'POST', {}, enabled)).status, 405);
+  assert.equal((await request('observatory/devices/constructor', 'GET', null, enabled)).status, 404);
+  const response = await request('observatory/devices', 'GET', null, enabled);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).data.devices[0].id, 'nitro');
+});
+
 test('uses fixed upstream path and separate credential, rejects redirects', async t => {
   const calls = [];
   let redirect = false;
@@ -135,3 +147,4 @@ test('relationship and Trade Hall detail routes use the fixed authenticated Vill
     ['POST', '/api/trade-hall/operator', 'Bearer village-server-only'],
   ]);
 });
+

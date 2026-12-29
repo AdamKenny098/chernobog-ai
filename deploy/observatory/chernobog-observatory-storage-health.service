@@ -1,0 +1,27 @@
+[Unit]
+Description=Chernobog Observatory read-only storage health publisher
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -I /opt/chernobog-observatory/storage_health.py
+StateDirectory=chernobog-observatory
+StateDirectoryMode=0755
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=CAP_SYS_RAWIO
+# Deny physical block-device access by default. Review exact read-only device
+# grants in staging; never weaken the gateway service or grant broad devices.
+DevicePolicy=closed
+LimitFSIZE=262144
+MemoryMax=128M
+TasksMax=16
+TimeoutStartSec=45s

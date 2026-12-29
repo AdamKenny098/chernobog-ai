@@ -46,6 +46,7 @@ private val modules = listOf(
     LauncherModule(Destination.Diagnostics, "Diagnostics", 0xFF9ba9c0),
     LauncherModule(Destination.Cyberdeck, "Cyberdeck", 0xFFacf0c1),
     LauncherModule(Destination.System, "System", 0xFFbca8ad),
+    LauncherModule(Destination.Files, "Files", 0xFFa8e6ab),
 )
 private val modulesByDestination = modules.associateBy(LauncherModule::destination)
 
@@ -197,3 +198,5 @@ private fun LauncherGlyph(destination: Destination, modifier: Modifier) {
         }
     }
 }
+
+

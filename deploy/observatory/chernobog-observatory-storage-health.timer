@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh Observatory storage health
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+AccuracySec=30s
+Unit=chernobog-observatory-storage-health.service
+
+[Install]
+WantedBy=timers.target
