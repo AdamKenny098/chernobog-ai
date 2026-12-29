@@ -1,6 +1,7 @@
 """Unprivileged Linux-only read authority. No writes or arbitrary root configuration."""
 import ctypes
 import base64
+import hashlib
 import errno
 import json
 import os
@@ -178,7 +179,8 @@ class ManagedReader:
                 return {"name": parts[-1], "base64": base64.b64encode(data).decode("ascii"), "sizeBytes": len(data)}
             if b"\0" in data:
                 raise ValueError("unsupported preview")
-            return {"name": parts[-1], "text": data.decode("utf-8", errors="strict"), "sizeBytes": len(data)}
+            return {"name": parts[-1], "text": data.decode("utf-8", errors="strict"), "sizeBytes": len(data),
+                    "sha256": hashlib.sha256(data).hexdigest()}
         finally:
             os.close(fd)
 
