@@ -18,3 +18,9 @@ node --test tests/genesis-identity.test.mjs
 Local test environment was Node 24.20.0 on Windows, process isolation unavailable; `--test-isolation=none` used. 12/12 standalone and 64/64 combined with pinned Observatory gateway/relay suite passed. Host test is pending. No third-party dependency is introduced.
 
 Integration gate: inspect actual agent-host and Overseer source, choose how existing runtime owns authoritative durable state, define additive migrations and transactional identity insertion/update with owner-approved revisions, persisted checksums, global uniqueness and reporting integrity. Verify restart/rollback, permissions and recovery independently. This contract does not confer registration authority, and canonical digest is not a signature or substitute for durable protected storage. No agent process or deployment is created by importing it.
+
+### Dormant V1 registration proposal
+
+`registration-plan.mjs` is a pure planner, not a registry or authority. It requires the existing V1 registry snapshot, explicit proposed external supervisor identity and individually supplied local model profiles/inventory. It rejects invalid/duplicate/colliding registry data; no overwrite or adoption of previously registered Genesis IDs. All proposed candidates are dormant, have empty tools, permissions and memory scope, and false authorization flags. No active manifests added. It does not validate freshness, supervisor authenticity, live model availability or permissions.
+
+The live-aligned Village branch contains the matching namespace reservation gate; its existing V1 defaults continue unchanged for non-Genesis agents. Three projected manifest candidates were checked against that exact validator, and all 3 stayed disabled even with explicit legacy enable. Core total 71/71 targeted combined tests, including 7 new planner cases. Village total 30/30. All local fixtures; no live integration, persistence or agent instantiation.

@@ -84,7 +84,7 @@ Emergency containment: Sentinel may request temporary suspension/quarantine for 
 | Milestone | Status | Exit evidence |
 |---|---|---|
 | M0 Audit | IN PROGRESS | Pinned branches, repository audit, 52 Core + 25 candidate Village tests, separate 25 deployed Village tests, first Nitro service/model inventory, and 4 source-probe fixture tests complete; actual agent-host/Overseer source, live relay hash, full Linux baseline and migration design validation pending |
-| M1 Foundation | STARTED (runtime-independent contract only) | Protected identity parser, founding specifications and digest, 12/12 fixture tests complete. Actual runtime/registry, persistence, lifecycle transitions, authority integration and host verification not yet implemented. No production activation. |
+| M1 Foundation | IN PROGRESS | Protected identity contract (12), dormant V1 registration plan (7), actual Village registry reservation gate (5), and cross-repository compatibility (3/3) tested. Actual durable protected identity storage, lifecycle integration, provisioning authority, and host verification pending. No manifests installed and no production activation. |
 | M2 Intelligence | NOT STARTED | Model gateway adapter, per-agent profiles, conservative scheduler, bounded inference, cancellation/fallback tests and Nitro benchmark |
 | M3 Memory | NOT STARTED | Private/department/shared ACL, provenance, revisions, personality/relationships and task checkpoints; cross-scope denial/reopen tests |
 | M4 Governance | NOT STARTED | Deterministic owner/Overseer/agent capability tests, no self-grant, audit, containment eligibility/recovery |
@@ -193,3 +193,36 @@ Implemented `lib/genesis/identity.mjs`, `lib/genesis/founding-identities.mjs`, `
 - Twelve fixture tests passed on local Node v24.20.0 with `--test-isolation=none`; combined with the previously pinned 52 Core Observatory/gateway/relay tests: **64/64 passing**, exit 0. No true persistent identity, registry integration, service/agent lifecycle, model invocation, real permissions, memory or host acceptance is claimed. Node 22 host test pending.
 
 Full Milestone 0 remains open; M1's runtime-independent contract is started only. The architecture choice of host/extension versus adapter and durable storage ownership remains pending actual source review. No production deployment, OTA, model pulls, or service changes.
+
+## 10. Agent Host v21 entrypoint confirmed and dormant registry integration — 2026-12-30
+
+Owner supplied the deployed Agent Host entrypoint. The supplied text (with shell prompt removed) reconstructs exactly to SHA256 `b2125664baf52ce7a18c6b9be504bca80efcff336516e17a45a5dc938919f514`, matching the previously observed Nitro file. Syntax checked locally with `node --check`. The reviewed source itself is **not copied into this repository**. This verifies the entrypoint, not every dependency or running service behavior.
+
+Observed integration and boundary decisions:
+- Host version 21, existing Village V1 registry fetched by fixed registry service contract, which is authoritative for registered-agent membership and administrative enabled state. Legacy in-memory loaded-agent map is not authoritative. Preserve existing registry and do not establish another dispatcher.
+- Entrypoint composes the existing durable task queue and lifecycle store, Ollama model providers and per-agent resolution, restricted tool gateway, controlled task runner, execution binding, automatic dispatcher, existing workload scheduler and Steward integration. These are the runtime extension points. Initialization and expired-lease recovery are called before starting dispatcher, but durable schemas, lease fencing, reconciliation, cancellation, global concurrency and backup coverage have not yet been reviewed. Do not equate claims in health metadata with verified persistence.
+- Agent administrative enabled state directly affects task participation. Legacy V1 registry defaults a newly introduced manifest to enabled without a stored override; this is unacceptable for Genesis. Keep Genesis manifests absent from active manifest directory. The live-aligned Village development branch now contains a conservative namespace reservation gate that projects all Genesis IDs disabled even with an explicit legacy true override and rejects enabling via its current state writer. Existing legacy IDs retain old behavior. No production registry change.
+- External lifecycle mutation is disabled in this entrypoint. The source does not establish an authenticated owner/Overseer control boundary for new Genesis task submission or lifecycle control. Treat legacy internals as untrusted ingress for Genesis until deterministic principal checks, capability enforcement, approval and audit semantics are reviewed. Keep Genesis activation denied. No probing or alteration of running production permissions.
+- The V1 registry requires a human-readable name. Provisional Genesis candidates use role labels, never claim a permanent name. The existing reporting metadata does not prove a supervisor's runtime identity. Need explicit verified mapping between protected Overseer identity and existing registry/authority before actual registration.
+- Source defaults specify a loopback listener; actual bind/exposure and authority must still be verified without credentials. Ollama provider and resolver implementations determine real profile support; no inference/model changes made.
+
+### Dormant registration contract implemented
+
+Core `lib/genesis/registration-plan.mjs` provides a pure proposal generator from validated protected founding specs, observed registry shape, explicitly supplied supervisor mapping and separate local per-agent model profiles. It refuses incompatible/invalid/inconsistent registry snapshots, duplicate IDs, any already-present reserved Genesis ID (reconciliation required, not blind overwrite), malformed/accessor data fields, missing profiles, unavailable proposed models or a non-local provider. It does not independently prove freshness, supervisor provenance, physical model availability or authorization; no network or disk mutation occurs. Outputs contain only V1 candidate metadata, protected identity digest, explicit disabled administrative state, empty tool/permission/memory declarations and `registrationAuthorized:false` / `activationAuthorized:false`. No candidate manifest is written to the active registry.
+
+Village counterpart: [live-aligned reservation guard commit](https://github.com/AdamKenny098/chernobog-village/commit/aca67b220876e0304d3cb1db8fd5e0053d280917). Actual registry loader/stored state writer changes, pure guard and 5 tests.
+
+Evidence: Core **71/71** locally available combined tests (52 prior Observatory/Unification/relay plus 12 identity and 7 registration-plan tests), Village **30/30** locally available Phase II subset (25 previous plus 5 new actual registry/state tests), exit 0. Node v24.20.0 Windows, `--test-isolation=none`; no full builds or Linux/production tests. Cross-repository check invoked exact live-aligned Village validator on the three generated candidates: 3/3 accepted V1 shape and the reservation gate denied explicit enable for every one. Syntax checked entrypoint only, no execution of production modules. No production changes, downloads of models, permissions changes or OTA.
+
+### Remaining source review
+
+Agent host entrypoint audit is complete within its scope; M0 still needs the actual queue, lifecycle, model adapter/resolver, execution binding, tool gateway and runner contracts, verified Overseer authentication/authority, safe actual runtime health observations, and full isolated Linux baseline. In particular:
+- `runtime/task-queue.mjs`
+- `runtime/agent-lifecycle.mjs`
+- `runtime/controlled-task-runner.mjs`
+- `runtime/agent-execution-binding.mjs`
+- `runtime/agent-tool-gateway.mjs`
+- `runtime/agent-model-resolver.mjs`
+- `runtime/ollama-model-adapter.mjs`
+
+Owner to provide the reviewed, sanitized source or accessible canonical repository for these files, plus Overseer route/source inventory. Do not share full process arguments, unit environment, credentials, private data/DB or task payloads. Runtime-specific integration, persistent identity revisions, queue/lifecycle extension, actual sandboxed inference, and owner-authorized controls remain pending this review. No competing runtime and no active manifest registration.
