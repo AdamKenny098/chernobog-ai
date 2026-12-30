@@ -1,6 +1,6 @@
 # Operation Genesis — Milestone 0 repository audit and implementation tracker
 
-Date: 2026-12-30. Budget: €0. Status: repository audit and targeted baseline tests complete; **Milestone 0 remains open pending Nitro/agent-host audit and full Linux regression baseline.** No production deployment or OTA authorization is implied. This is a development document, not a release receipt.
+Date: 2026-12-30. Budget: €0. Status: repository audit, targeted baseline tests and first read-only Nitro inventory complete; **Milestone 0 remains open pending agent-host/Overseer source and authority audit and full Linux regression baseline.** No production deployment or OTA authorization is implied. This is a development document, not a release receipt.
 
 ## 1. Pinned repository candidates
 
@@ -9,11 +9,11 @@ Date: 2026-12-30. Budget: €0. Status: repository audit and targeted baseline t
 | Core, Mobile, gateway, Foundry, Observatory | `29f0f0a714d985da6f968ae9529cc126126e034c` (`infrastructure/observatory-relay-hotfix`) | Contains restricted Observatory backend rollout and relay hotfix, including mobile 3.4 candidate |
 | Village | `653de0d0876451eb20bbf7d741d4cf36bc0e55db` (`integration/operation-renaissance-v3.2`) | Successor to Unification Phase II, incorporates relationships and fixed Trade Hall routes; candidate for Genesis integration, not asserted to be live |
 
-Both repositories have isolated `development/operation-genesis-v3.5` branches created from these exact commits. Do not fast-forward or merge production branches automatically.
+Core retains isolated `development/operation-genesis-v3.5` from the hotfix tip. Village's original branch of that name remains a comparison candidate; after host inventory, the active Village development branch is [`development/operation-genesis-v3.5-live-aligned`](https://github.com/AdamKenny098/chernobog-village/tree/development/operation-genesis-v3.5-live-aligned), pinned to exact deployed Unification Phase II. Do not fast-forward or merge production branches automatically.
 
 Core default `master` is `546e1a23832094cd6c24d6b8cc73b15f0e54b69d`, predating 3.4. The hotfix tip is 17 commits ahead of mobile 3.4 candidate `0dacf8362658ac6387803b5a2195233b2e7bb214` and 5 ahead of backend rollout `a715afb18b99d58f58d6224a219ca3f95f9ab35e`; both are ancestors. Foundry branch tip `46106f04d18d8bd2ee0a9b568d6613574b38ad0d` diverges one commit from the mobile candidate; comparison from hotfix to Foundry reported no file differences relative to the merge base on the Foundry side. Do not move the production Foundry branch.
 
-Village Renaissance is 26 commits ahead of main `68f6ecbe68551f4be38d156bf18824f967bb1ccc` and 4 ahead of Unification Phase II `2c2c24ab69e49960fe1f9728d39496359f4e573a`. Trade Hall v1 is a separate diverged branch; do not merge it blindly. Confirm Nitro's exact deployed Village revision, including any local changes before integration.
+Village Renaissance is 26 commits ahead of main `68f6ecbe68551f4be38d156bf18824f967bb1ccc` and 4 ahead of Unification Phase II `2c2c24ab69e49960fe1f9728d39496359f4e573a`. Trade Hall v1 is a separate diverged branch; do not merge it blindly. The owner-supplied service inventory identifies the deployed release as Unification Phase II. Actual local source changes remain unverified. Keep Renaissance changes outside Genesis unless separately approved.
 
 Production is not a single Git checkout: previous release documentation describes separately versioned Core, Phone, Village, authority, and Android OTA deployments. The owner's reported 3.4 success is accepted as historical context, not a new verification of host state.
 
@@ -83,7 +83,7 @@ Emergency containment: Sentinel may request temporary suspension/quarantine for 
 
 | Milestone | Status | Exit evidence |
 |---|---|---|
-| M0 Audit | IN PROGRESS | Pinned branches, repository audit, 52 Core + 25 Village targeted tests complete; host/agent-host source, exact production revisions, full baseline and migration design validation pending |
+| M0 Audit | IN PROGRESS | Pinned branches, repository audit, 52 Core + 25 candidate Village tests, separate 25 deployed Village tests, first Nitro service/model inventory, and 4 source-probe fixture tests complete; actual agent-host/Overseer source, live relay hash, full Linux baseline and migration design validation pending |
 | M1 Foundation | NOT STARTED | Single runtime/registry, immutable ID, departments, versioned schema and lifecycle transition tests; no production activation |
 | M2 Intelligence | NOT STARTED | Model gateway adapter, per-agent profiles, conservative scheduler, bounded inference, cancellation/fallback tests and Nitro benchmark |
 | M3 Memory | NOT STARTED | Private/department/shared ACL, provenance, revisions, personality/relationships and task checkpoints; cross-scope denial/reopen tests |
@@ -94,7 +94,7 @@ Emergency containment: Sentinel may request temporary suspension/quarantine for 
 
 Deferred: full conversational Agent Factory (4.0), high-scale agents, additional departments, retraining, elaborate council, character naming, animated chibi inhabitants (low priority before 5).
 
-## 7. Next required gate: read-only Nitro inventory
+## 7. First read-only Nitro inventory (completed 2026-12-30)
 
 Owner to run these read-only commands on Nitro and return output. No sudo, no environment variables, no tokens, no service restart, no secrets. Do not paste full unit contents, environment files, process command lines or Git remote URLs. If any private path is not suitable to share, redact it.
 
@@ -131,3 +131,46 @@ Agent-host and Overseer actual source/API contracts must subsequently be resolve
 **Owner approval gates:** destructive or privileged changes, systemd production activation, changes to access grants, host restart, OTA publication. Development isolation is not production authorization.
 
 This document does not assert any founding agent has been instantiated. All architecture choices above are provisional engineering decisions and may be refined after evidence.
+
+## 8. Owner-provided Nitro evidence, 2026-12-30
+
+The owner returned the output of the requested read-only inventory. Treat the displayed release directory identifiers as reported observations, not proof that all live source hashes match Git.
+
+- Node v22.22.1; Python 3.14.4; 16 logical processors; 14 GiB RAM (11 GiB available at sample); 4 GiB swap (684 MiB used); root filesystem 787 GiB, 116 GiB used, 639 GiB available.
+- Core, agent-host, Overseer, Village, Phone and Ollama all reported loaded and active. This establishes service liveness only, not endpoint health or agent activity.
+- Core release directory identifies the Observatory mobile candidate revision prefix `0dacf8362658`. Core's Genesis branch retains the later hotfix tip because its runtime delta is the previously shipped relay correction, tests and rollout documentation/helpers; verify actual source hash before claiming live parity.
+- Village service release path identifies Phase II `2c2c24ab69e49960fe1f9728d39496359f4e573a`. The current development branch is now `development/operation-genesis-v3.5-live-aligned` in the Village repository. Its starting commit is the Phase II revision; the original Genesis branch is retained untouched for comparison. No unrelated Renaissance or Trade Hall branch changes are being bundled.
+- Phone release identifies `8a4898733a1001be690673dbcb8224b398babc36`; the deployed relay was previously hotfixed separately, and its current hash must be checked.
+- The existing agent-host working directory is the Village deployment root, not the versioned Village app directory. Agent-host and Overseer run under the regular operator account. Neither runtime source was established from the pinned repository trees; no new daemon or permission grants until exact implementation/contract are identified. The expected port from Core inventory is not a verified listener.
+- Overseer identifies a separate release named `0ef863e`; its provenance is unresolved.
+- Ollama lists exactly one installed model: `gemma3:4b` (3.3 GB). Initial profile compatibility should be tested using this installed model only. One in-flight Genesis inference maximum initially, with per-agent context and deadline controls, resource reservation for existing services and cancellation/backpressure. No permanent adjustments to the currently running Ollama service, no model pulls, no concurrent saturation benchmark, no costs. Distinct model profile IDs must remain separate from identity even if the same installed model is used. Do not claim specialized coding/vision/monitoring performance until benchmarked locally.
+
+### Additional targeted regression
+
+Exact deployed Phase II Village source tree was compared with the provisional candidate. A separate local fixture replaced the one differing tested source file, Trade Hall implementation, and validated **29/29 Git blobs** against the deployed revision. The same targeted suite passed **25/25**, Node v24.20.0 Windows, `--test-isolation=none`, exit 0. This is a separate baseline, not 25 additional feature tests and not a Nitro or full build verification. It confirms the live-aligned branch has an equivalent tested foundation.
+
+### Remaining source and authority probe
+
+The newly committed `deploy/genesis/inspect_nitro_source.py` is read-only. Its internal use of procfs never emits the command line; only safe relative source filenames within the service working directory, hashes, a verified Git HEAD if available, and bounded source filenames are printed. It reads no environment variables, application records, unit contents, or credentials. It does not interpret source code, does not call service APIs or run any of the identified programs. Four local Python 3.13 tests pass, covering the source-root boundary, argument filtering, fixture hashes and non-source directory exclusion. Initial temporary-directory setup failed owing to Windows sandbox ACL behavior; tests were adjusted to isolated explicitly created fixture directories, then passed 4/4. The live Linux probe has not yet been executed.
+
+Exact reviewed source commit `a6ba0cb049e217d4128bfd1d00ddda988496e671` (script Git blob `d0a55a3a149137ada140658991cacb9cfb13f6cf`, SHA256 `a096c9ec6f5bf6dba23eedf8c608a1e2d59a63f203e874a1bd65240dba260ca0`).
+
+Run the pinned probe as the normal Nitro user. Downloads a single public repository file to an isolated temporary directory and verifies its SHA256 before execution; no service or application-state writes, no sudo.
+
+```bash
+(
+  set -euo pipefail
+  umask 077
+  work=$(mktemp -d "$HOME/genesis-source-audit.XXXXXXXX")
+  ref=a6ba0cb049e217d4128bfd1d00ddda988496e671
+  curl -fsSL --max-time 30 --proto '=https' --proto-redir '=https' \
+    "https://raw.githubusercontent.com/AdamKenny098/chernobog-ai/$ref/deploy/genesis/inspect_nitro_source.py" \
+    -o "$work/inspect_nitro_source.py"
+  printf '%s  %s\n' \
+    a096c9ec6f5bf6dba23eedf8c608a1e2d59a63f203e874a1bd65240dba260ca0 \
+    "$work/inspect_nitro_source.py" | sha256sum -c
+  python3 "$work/inspect_nitro_source.py"
+)
+```
+
+This step identifies candidate sources; if the host and Overseer source are not in the repositories, owner must supply the relevant sanitized source or point to its authorized repository. Do not request private configs, bearer tokens, raw process command lines, environment files, or live databases. Actual authority behavior, persistence ownership, startup/recovery and model integrations cannot be inferred merely from service status. Milestone 0 remains open. Production and OTA unchanged.
