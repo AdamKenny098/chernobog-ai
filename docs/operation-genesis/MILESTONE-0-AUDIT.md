@@ -84,7 +84,7 @@ Emergency containment: Sentinel may request temporary suspension/quarantine for 
 | Milestone | Status | Exit evidence |
 |---|---|---|
 | M0 Audit | IN PROGRESS | Pinned branches, repository audit, 52 Core + 25 candidate Village tests, separate 25 deployed Village tests, first Nitro service/model inventory, and 4 source-probe fixture tests complete; actual agent-host/Overseer source, live relay hash, full Linux baseline and migration design validation pending |
-| M1 Foundation | NOT STARTED | Single runtime/registry, immutable ID, departments, versioned schema and lifecycle transition tests; no production activation |
+| M1 Foundation | STARTED (runtime-independent contract only) | Protected identity parser, founding specifications and digest, 12/12 fixture tests complete. Actual runtime/registry, persistence, lifecycle transitions, authority integration and host verification not yet implemented. No production activation. |
 | M2 Intelligence | NOT STARTED | Model gateway adapter, per-agent profiles, conservative scheduler, bounded inference, cancellation/fallback tests and Nitro benchmark |
 | M3 Memory | NOT STARTED | Private/department/shared ACL, provenance, revisions, personality/relationships and task checkpoints; cross-scope denial/reopen tests |
 | M4 Governance | NOT STARTED | Deterministic owner/Overseer/agent capability tests, no self-grant, audit, containment eligibility/recovery |
@@ -174,3 +174,22 @@ Run the pinned probe as the normal Nitro user. Downloads a single public reposit
 ```
 
 This step identifies candidate sources; if the host and Overseer source are not in the repositories, owner must supply the relevant sanitized source or point to its authorized repository. Do not request private configs, bearer tokens, raw process command lines, environment files, or live databases. Actual authority behavior, persistence ownership, startup/recovery and model integrations cannot be inferred merely from service status. Milestone 0 remains open. Production and OTA unchanged.
+
+## 9. Second Nitro source inventory and initial Foundation contract — 2026-12-30
+
+The checksum-bound read-only source probe executed successfully on Nitro. Owner-returned observations:
+
+- Agent-host entrypoint: `runtime/agent-host.mjs`, SHA256 `b2125664baf52ce7a18c6b9be504bca80efcff336516e17a45a5dc938919f514` relative to the Village deployment root. That root is not a verified Git checkout. Source inventory contains legacy Village agent registry and artist/world projections, so do not equate it with the versioned deployed web application. The agent-host file is not present in the inspected Village Phase II, Renaissance, main or registry restoration Git trees; default branch path history returned no commits. Source contents and persistent state/authority contracts are still unavailable. Need owner-provided sanitized source or its authorized source repository.
+- Overseer Git HEAD `86f5187fdab3ee0cb1178e5898e3f141dcf099b1`. Core GitHub commit/tree endpoints report no matching commit/object, so this is not a verified remotely accessible source revision. Probe could not resolve a direct source argv for Overseer (consistent with a wrapper or package startup, but not proof). Need source revision provenance and relevant API route/authority files. Do not copy entire release/state, extract tokens, or request process command lines/env.
+- Phone core source SHA256 `2677e4bfa564d2068b9c5be39a987ecee681af37cc14e69bb09ca0e7e4e493ae` independently matches the downloaded pinned Phase II source (Git blob `7d037f11d13df340497495e769e38e2b965c2a97`). Phone relay SHA256 `8430b3dbfca0b216decd4a1381b299bebad4bb9518a369f4c0389de9cc1f1012` matches the deployed Observatory hotfix receipt. This is live entrypoint file-hash verification, not an authenticated end-to-end live route test.
+
+### Runtime-independent work started while source gate remains open
+
+Implemented `lib/genesis/identity.mjs`, `lib/genesis/founding-identities.mjs`, `tests/genesis-identity.test.mjs` as an isolated, unbound contract. These files are not imported by the active application, do not create an agent, do not modify an existing registry or state, provision services, accept tools, or alter authorization.
+
+- Exact JSON-shaped protected identity schema with version/revision, stable ID, department, role label, supervisor, mission, traits, responsibilities, behavioral boundaries; models, memories, names, developed personality, relationships, grants and live status explicitly separate.
+- Original founding role specifications with reserved internal identifiers `genesis-production`, `genesis-visuals`, `genesis-surveillance` reporting to Overseer. Permanent names remain owner-selected later. Protected descriptions do not grant any permission.
+- Canonical immutable copy, bounded text/lists, missing/unknown-field rejection, no self-supervision, unique proposed-set IDs, in-set supervision cycle detection, and deterministic SHA256 digest for later trusted persistence/recovery comparison. Digest is not a signature; eventual runtime must protect expected revisions, validate global uniqueness and external supervisors transactionally, and require owner authorization for protected modifications.
+- Twelve fixture tests passed on local Node v24.20.0 with `--test-isolation=none`; combined with the previously pinned 52 Core Observatory/gateway/relay tests: **64/64 passing**, exit 0. No true persistent identity, registry integration, service/agent lifecycle, model invocation, real permissions, memory or host acceptance is claimed. Node 22 host test pending.
+
+Full Milestone 0 remains open; M1's runtime-independent contract is started only. The architecture choice of host/extension versus adapter and durable storage ownership remains pending actual source review. No production deployment, OTA, model pulls, or service changes.
