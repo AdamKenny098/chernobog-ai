@@ -2,10 +2,10 @@
 
 The following two code revisions are tested locally and immutable:
 
-- Core: `5e45dcd64b25baabb0f6a2531b0a1db188520fc3` (`development/operation-genesis-v3.5`)
-- Village: `dc52f3e388a9d078a836d4424ff38e120f5baebf` (`development/operation-genesis-v3.5-live-aligned`, private repo)
+- Core: `606ee6aa40e3c438bc5952be05fbbce4a0cbc054` (`development/operation-genesis-v3.5`)
+- Village: `7f6ea8dfc4a3e07ee861fda6f05db81843fdc57f` (`development/operation-genesis-v3.5-live-aligned`, private repo)
 
-Local results: 98 Core tests, 30 existing Village tests, 27 runtime tests, 3 cross-repository fixture tests — **158/158 Node tests** (includes existing regression tests). Two additional Python read-only source probe tests passed, local Python 3.13, after adjusting fixture creation for the Windows sandbox. New source probe SHA-256: `591068adb88ec71d746d742735ed5d05fdbe93e242773df2fe516c8fb60646ed`. Both code heads and modified code/test contents were verified against GitHub.
+Local results: 101 Core tests, 30 existing Village tests, 27 runtime tests, 3 cross-repository fixture tests — **161/161 Node tests** (includes existing regression tests). Two additional Python read-only source probe tests passed, local Python 3.13, after adjusting fixture creation for the Windows sandbox. New source probe SHA-256: `591068adb88ec71d746d742735ed5d05fdbe93e242773df2fe516c8fb60646ed`. Both code heads and modified code/test contents were verified against GitHub.
 
 ## Read-only isolated Nitro test protocol (not executed yet)
 
@@ -18,8 +18,8 @@ Use an existing authenticated GitHub connection for the private Village reposito
   work=$(mktemp -d "$HOME/genesis-acceptance.XXXXXXXX")
   mkdir -m 700 "$work/tmp" "$work/home"
   node_bin=$(command -v node)
-  core=5e45dcd64b25baabb0f6a2531b0a1db188520fc3
-  village=dc52f3e388a9d078a836d4424ff38e120f5baebf
+  core=606ee6aa40e3c438bc5952be05fbbce4a0cbc054
+  village=7f6ea8dfc4a3e07ee861fda6f05db81843fdc57f
 
   git clone --no-checkout https://github.com/AdamKenny098/chernobog-ai.git "$work/core"
   git clone --no-checkout https://github.com/AdamKenny098/chernobog-village.git "$work/village"
@@ -60,7 +60,11 @@ The new `deploy/genesis/inspect_remaining_boundary.py` is read-only/filename-and
 - Scoped persistent memory, reviewed goals and task receipts: durable isolated implementation.
 - Council collaboration, developmental/relationship observations, and bounded model-context planning: durable isolated implementation with supervisor review, not live autonomous model behaviour.
 - Recovery and ownership: staging candidate with cooperative writer marker, guarded leases and flush/rename; clean reopen and simulated interruption tested. No actual abrupt process/power loss guarantee or verified all-writer participation.
-- Departmental execution (Foundry creation, Village design, Sentinel monitoring): original role contracts only; actual effectful capabilities deliberately not granted. Full source and deterministic policy review still required.
+- Departmental execution (Foundry creation, Village design, Sentinel monitoring): role-specific durable reviewed artifact contracts and integrated fixture rehearsal; actual effectful capabilities deliberately not granted. Full source and deterministic policy review still required.
 - Remaining live work: real verified Overseer authentication/approval/revocation, host integration and explicit isolated storage ownership, actual local inference under resource limits, backup/restore, safe shutdown, deliberate physical Nitro restart with all three founding agents actually registered/active and authority retained. No release without owner-approved activation and rollback plan.
 
 This is not a production release. The agent namespace remains hard-disabled. No permanent names, credentials, agent grants, service changes, model pulls, or OTA.
+
+## Final staged checkpoint
+
+Core V4 and the latest Council/department fixture were re-tested: 101/101 Core and 60/60 Village/runtime/cross-repository tests, plus 2/2 Python source-probe fixture tests. No production service access or actual inference. The user requested continued independent development; no further source or activation assumptions were made. Source-pin values above refer to tested code commits, not the later documentation-only commit.
