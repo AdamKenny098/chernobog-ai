@@ -89,7 +89,10 @@ test("binding needs verified queued task evidence, exact payload and one-to-one 
   assert.throws(() => s.bindWorkAdmission(overseer, { ...f.bind, payload: { ...payload, prompt: "changed" } }), /payload mismatch/);
   assert.equal(s.bindWorkAdmission(overseer, f.bind).taskId, taskId);
   assert.throws(() => s.bindWorkAdmission(overseer, f.bind), /already bound/);
-  s.issueWorkAdmission(owner, { ...f.admission, id: "another" });
+  assert.throws(() => s.issueWorkAdmission(owner, { ...f.admission, id: "another" }), /unresolved prior admission/);
+  s.proposeObjective(agent(production), { id: "obj2", agentId: production, title: "Test 2", objective: "Another objective" });
+  s.decideObjective(overseer, { id: "obj2", disposition: "approved", reason: "Fixture" });
+  s.issueWorkAdmission(owner, { ...f.admission, id: "another", objectiveId: "obj2" });
   f.setEvidence("queued", { admissionId: "another" });
   assert.throws(() => s.bindWorkAdmission(owner, { ...f.bind, id: "another" }), /UNIQUE/);
 });
@@ -158,7 +161,11 @@ test("v1 state requires explicit additive migration and preserves prior identity
   s.close();
   // Exact v1 schema is the v2 schema without the additive work tables.
   const db = new DatabaseSync(f.file);
-  db.exec("DROP TABLE work_result_confirmations; DROP TABLE work_results; DROP TABLE work_revocations; DROP TABLE work_bindings; DROP TABLE work_admissions; PRAGMA user_version=1");
+  db.exec(`DROP TABLE development_reviews; DROP TABLE development_proposals;
+    DROP TABLE council_message_reviews; DROP TABLE council_messages; DROP TABLE objective_resolutions; DROP TABLE council_objectives;
+    DROP TABLE council_closures; DROP TABLE council_reviews; DROP TABLE council_members; DROP TABLE council_goals;
+    DROP TABLE work_holds; DROP TABLE work_abandonments; DROP TABLE work_result_confirmations; DROP TABLE work_results;
+    DROP TABLE work_revocations; DROP TABLE work_bindings; DROP TABLE work_admissions; PRAGMA user_version=1`);
   db.close();
   const before = readFileSync(f.file);
   assert.throws(() => f.open(), /explicit migration required/);
