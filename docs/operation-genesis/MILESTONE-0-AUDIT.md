@@ -226,3 +226,9 @@ Agent host entrypoint audit is complete within its scope; M0 still needs the act
 - `runtime/ollama-model-adapter.mjs`
 
 Owner to provide the reviewed, sanitized source or accessible canonical repository for these files, plus Overseer route/source inventory. Do not share full process arguments, unit environment, credentials, private data/DB or task payloads. Runtime-specific integration, persistent identity revisions, queue/lifecycle extension, actual sandboxed inference, and owner-authorized controls remain pending this review. No competing runtime and no active manifest registration.
+
+## 11. Runtime bundle and protected state — 2026-12-31
+
+Owner-supplied seven-file Nitro bundle reconstructed byte-for-byte; all seven SHA-256 values matched. Exact source was archived only on the private Village development branch at `45a6c0f7c21a4de65d9b5fa8f470c1b30e622a85` under isolated, incomplete `runtime/genesis-staging`, no entrypoint or service. Candidate recovery changes committed at `ce4ee443b945e8badb55a23d36c24cba23e9ff86` (six fixture tests): expired-lease fencing, distinct claim owner per run, invalid-expiry fail-safe, duplicate task ID rejection, read-only recovery findings. Actual runner does not replay interrupted running work. No distributed writer lock, cancellation, persisted result or automated lifecycle repair proved.
+
+Core isolated protected state V1 implemented and documented in [PROTECTED-STATE.md](PROTECTED-STATE.md), nine added tests and 80/80 full available Core test slice. Identity/model/memory/objective rows survive a controlled database reopen. No host authority adapter or live integration. M0 remains open: missing tool policy and remaining entrypoint imports; actual Overseer authenticated control and state ownership; Node 22 isolated Linux test and physical Nitro restart acceptance still required. No production service, registry, permission, model or OTA changes.
