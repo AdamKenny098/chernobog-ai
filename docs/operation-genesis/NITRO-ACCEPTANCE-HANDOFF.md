@@ -1,0 +1,66 @@
+# Operation Genesis — staged acceptance handoff
+
+The following two code revisions are tested locally and immutable:
+
+- Core: `5e45dcd64b25baabb0f6a2531b0a1db188520fc3` (`development/operation-genesis-v3.5`)
+- Village: `dc52f3e388a9d078a836d4424ff38e120f5baebf` (`development/operation-genesis-v3.5-live-aligned`, private repo)
+
+Local results: 98 Core tests, 30 existing Village tests, 27 runtime tests, 3 cross-repository fixture tests — **158/158 Node tests** (includes existing regression tests). Two additional Python read-only source probe tests passed, local Python 3.13, after adjusting fixture creation for the Windows sandbox. New source probe SHA-256: `591068adb88ec71d746d742735ed5d05fdbe93e242773df2fe516c8fb60646ed`. Both code heads and modified code/test contents were verified against GitHub.
+
+## Read-only isolated Nitro test protocol (not executed yet)
+
+Use an existing authenticated GitHub connection for the private Village repository. Do not copy tokens or passwords into the script. Neither application is started; no npm install, Ollama request, systemd change or sudo. The new directory is deliberately retained for evidence/review. From the Nitro operator shell:
+
+```bash
+(
+  set -euo pipefail
+  umask 077
+  work=$(mktemp -d "$HOME/genesis-acceptance.XXXXXXXX")
+  mkdir -m 700 "$work/tmp" "$work/home"
+  node_bin=$(command -v node)
+  core=5e45dcd64b25baabb0f6a2531b0a1db188520fc3
+  village=dc52f3e388a9d078a836d4424ff38e120f5baebf
+
+  git clone --no-checkout https://github.com/AdamKenny098/chernobog-ai.git "$work/core"
+  git clone --no-checkout https://github.com/AdamKenny098/chernobog-village.git "$work/village"
+  git -C "$work/core" checkout --detach "$core"
+  git -C "$work/village" checkout --detach "$village"
+  test "$(git -C "$work/core" rev-parse HEAD)" = "$core"
+  test "$(git -C "$work/village" rev-parse HEAD)" = "$village"
+  test -z "$(git -C "$work/core" status --porcelain)"
+  test -z "$(git -C "$work/village" status --porcelain)"
+
+  run_node() {
+    env -i PATH="$PATH" HOME="$work/home" TMPDIR="$work/tmp" \
+      GENESIS_CORE_FIXTURE_ROOT="$work/core" "$node_bin" "$@"
+  }
+  run_node --version
+  cd "$work/core"
+  run_node --test --test-concurrency=1 tests/genesis-*.test.mjs | tee "$work/core-fixture-tests.txt"
+  cd "$work/village"
+  run_node --test --test-concurrency=1 tests/genesis-registration.test.mjs \
+    runtime/genesis-staging/*.test.mjs | tee "$work/village-fixture-tests.txt"
+  run_node --test --test-concurrency=1 \
+    runtime/genesis-staging/cross-repo-restart-fixture.mjs \
+    runtime/genesis-staging/cross-repo-result-fixture.mjs \
+    runtime/genesis-staging/cross-repo-council-fixture.mjs | tee "$work/cross-fixture-tests.txt"
+  printf 'Isolated evidence directory: %s\n' "$work"
+)
+```
+
+This checks only isolated Genesis tests on the actual Node/Linux environment. It does NOT certify physical host reboot, actual real model, actual auth or service ownership, real production backup coverage, or production behaviour. Do not run any application entrypoint from the incomplete Village staging source. A failed test is evidence to retain, not reason to loosen authorization.
+
+## Remaining source evidence
+
+The new `deploy/genesis/inspect_remaining_boundary.py` is read-only/filename-and-hash only. It restricts its scan to canonical unit working directories, traverses candidate static relative imports of the live Agent Host, and inventories tracked Overseer candidate authority/control source. It does not emit source contents, unit environment, process arguments, logs, task data or credentials. The import regex is candidate discovery, not a complete JavaScript parser; dynamic imports and excluded files still need review. The previous tool inventory found the actual Overseer Git HEAD `86f5187fdab3ee0cb1178e5898e3f141dcf099b1`, not accessible on checked GitHub branches. Review source selectively through an authorized private channel, not the public Core repo. No real adapter can be verified from guesswork.
+
+## Development status against 3.5 acceptance
+
+- Protected foundation and model profiles: durable isolated implementation.
+- Scoped persistent memory, reviewed goals and task receipts: durable isolated implementation.
+- Council collaboration, developmental/relationship observations, and bounded model-context planning: durable isolated implementation with supervisor review, not live autonomous model behaviour.
+- Recovery and ownership: staging candidate with cooperative writer marker, guarded leases and flush/rename; clean reopen and simulated interruption tested. No actual abrupt process/power loss guarantee or verified all-writer participation.
+- Departmental execution (Foundry creation, Village design, Sentinel monitoring): original role contracts only; actual effectful capabilities deliberately not granted. Full source and deterministic policy review still required.
+- Remaining live work: real verified Overseer authentication/approval/revocation, host integration and explicit isolated storage ownership, actual local inference under resource limits, backup/restore, safe shutdown, deliberate physical Nitro restart with all three founding agents actually registered/active and authority retained. No release without owner-approved activation and rollback plan.
+
+This is not a production release. The agent namespace remains hard-disabled. No permanent names, credentials, agent grants, service changes, model pulls, or OTA.
