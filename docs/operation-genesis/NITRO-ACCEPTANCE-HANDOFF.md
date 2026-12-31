@@ -38,7 +38,7 @@ Use an existing authenticated GitHub connection for the private Village reposito
   cd "$work/core"
   run_node --test --test-concurrency=1 tests/genesis-*.test.mjs | tee "$work/core-fixture-tests.txt"
   cd "$work/village"
-  run_node --test --test-concurrency=1 tests/genesis-registration.test.mjs \
+  run_node --experimental-strip-types --test --test-concurrency=1 tests/genesis-registration.test.mjs \
     runtime/genesis-staging/*.test.mjs | tee "$work/village-fixture-tests.txt"
   run_node --test --test-concurrency=1 \
     runtime/genesis-staging/cross-repo-restart-fixture.mjs \
@@ -75,3 +75,8 @@ Core V4 and the latest Council/department fixture were re-tested: 101/101 Core a
 The operator supplied the complete TAP transcript for Core commit `34346d78773b29a23447771ebe999f8ee0975e3b`. The pinned shallow checkout succeeded. All **54/54 Genesis-specific Core tests passed**, with zero failures, cancellations or skips, in approximately 2.5 seconds of test-runner time on Nitro. The output included Node's experimental SQLite warning, not a test failure. This verifies the protected-state, decision adapter and related fixture tests in the Nitro environment; it does not demonstrate a real authenticated issuer, production queue or deployed agent.
 
 The updated Village candidate is `9d8d8f86c41df4514613b81cd70bd9631b1815a0` on the private live-aligned development branch. It contains the exact reviewed live permission policy plus five tests for the actual staged gateway. Local runtime tests passed 32/32. The next operator step is to run the Village registration/runtime and all three cross-repository fixtures against the updated immutable Core and Village code commits, in isolated temporary state. These new pins supersede the earlier acceptance-test pins for the next run. Do not copy credentials, start application services, enable agents, or perform a reboot during this fixture step.
+
+
+### Village acceptance invocation correction
+
+Operator's first Village run at `9d8d8f86c41df4514613b81cd70bd9631b1815a0` passed all 32 staged runtime tests. The registration test process failed to load TypeScript with `ERR_UNKNOWN_FILE_EXTENSION` under Nitro Node 22.22.1. The repository's package.json test script explicitly uses `--experimental-strip-types`; the acceptance invocation omitted that flag. Use the same flag for the isolated registration test on Nitro. The cross-repository suite did not run because the shell correctly stopped on the failed registration test process. No runtime logic or production configuration changes are required for this invocation correction; registration and cross-repository results remain pending.
