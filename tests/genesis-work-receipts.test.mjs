@@ -161,7 +161,7 @@ test("v1 state requires explicit additive migration and preserves prior identity
   s.close();
   // Exact v1 schema is the v2 schema without the additive work tables.
   const db = new DatabaseSync(f.file);
-  db.exec(`DROP TABLE development_reviews; DROP TABLE development_proposals;
+  db.exec(`DROP TABLE department_reviews; DROP TABLE department_proposals; DROP TABLE development_reviews; DROP TABLE development_proposals;
     DROP TABLE council_message_reviews; DROP TABLE council_messages; DROP TABLE objective_resolutions; DROP TABLE council_objectives;
     DROP TABLE council_closures; DROP TABLE council_reviews; DROP TABLE council_members; DROP TABLE council_goals;
     DROP TABLE work_holds; DROP TABLE work_abandonments; DROP TABLE work_result_confirmations; DROP TABLE work_results;

@@ -7,6 +7,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { openGenesisStore, genesisModelTaskDigest } from "../lib/genesis/protected-store.mjs";
 import { FOUNDING_IDENTITY_IDS, FOUNDING_IDENTITIES } from "../lib/genesis/founding-identities.mjs";
+import { parseDepartmentProposal } from "../lib/genesis/department-proposals.mjs";
 const [production, visuals, surveillance] = FOUNDING_IDENTITY_IDS;
 const owner = { role: "owner", principalId: "fixture-owner" };
 const overseer = { role: "overseer", principalId: "fixture-overseer" };
@@ -186,10 +187,49 @@ test("failed bound work requires independent terminal evidence and manual abando
   assert.equal(s.planningCandidates(owner, { agentId: production }).candidates[0].disposition, "review-required");
   assert.equal(f.admit(s, "a2").executionAuthorized, false);
 });
+const blueprint = { kind: "agent-blueprint", candidateId: "fixture-researcher", department: "production",
+  roleLabel: "Researcher", mission: "Propose evidence-based research", checks: ["Review bounded proposal"] };
+const design = { kind: "village-design", surface: "village", goal: "Clarify activity", changes: ["Improve label placement"],
+  checks: ["Preserve isometric composition"], preserveVillageArt: true };
+const incident = { kind: "incident-review", reportedObservation: "Fixture observation", estimatedSeverity: "unknown",
+  recommendedChecks: ["Request independent health evidence"], uncertainty: "No live evidence" };
+test("department artifacts enforce distinct exact shapes and deny hidden capabilities or reserved creation", () => {
+  assert.deepEqual(parseDepartmentProposal(production, blueprint), blueprint);
+  assert.deepEqual(parseDepartmentProposal(visuals, design), design);
+  assert.deepEqual(parseDepartmentProposal(surveillance, incident), incident);
+  for (const [id, input] of [[production, design], [production, { ...blueprint, candidateId: "genesis-unapproved" }],
+    [production, { ...blueprint, permissions: ["shell"] }], [visuals, { ...design, preserveVillageArt: false }],
+    [surveillance, { ...incident, verified: true }]]) assert.throws(() => parseDepartmentProposal(id, input), /department proposal/);
+});
+test("Foundry blueprint persists as reviewed proposal, not agent creation or permission", t => {
+  const f = fixture(t); let s = f.open(true); f.seed(s);
+  const request = { id: "blueprint1", agentId: production, sourceAdmissionId: "a1", artifact: blueprint };
+  assert.throws(() => s.proposeDepartmentArtifact(agent(production), request), /confirmed own result/);
+  f.completed(s);
+  assert.throws(() => s.proposeDepartmentArtifact(agent(visuals), request), /DENIED/);
+  s.proposeDepartmentArtifact(agent(production), request);
+  assert.throws(() => s.reviewDepartmentArtifact(agent(production), approve(request.id)), /DENIED/);
+  s.reviewDepartmentArtifact(overseer, approve(request.id));
+  s.close(); s = f.open();
+  const row = s.readDepartmentArtifact(owner, request.id);
+  assert.equal(row.status, "approved");
+  assert.equal(row.registrationAuthorized, false);
+  assert.equal(row.executionAuthorized, false);
+  assert.throws(() => s.readDepartmentArtifact(agent(visuals), request.id), /DENIED/);
+});
+test("V3 to V4 migration keeps Council state", t => {
+  const f = fixture(t); let s = f.open(true); f.seed(s); f.openGoal(s); s.close();
+  const db = new DatabaseSync(f.file);
+  db.exec("DROP TABLE department_reviews; DROP TABLE department_proposals; PRAGMA user_version=3");
+  db.close();
+  assert.throws(() => f.open(), /explicit migration required/);
+  s = f.open(false, { migrate: true });
+  assert.equal(s.readCouncilGoal(owner, goal.id).status, "approved");
+});
 test("explicit additive V2 migration preserves existing objective and work admission", t => {
   const f = fixture(t); let s = f.open(true); f.seed(s); f.admit(s); s.close();
   const db = new DatabaseSync(f.file);
-  db.exec(`DROP TABLE development_reviews; DROP TABLE development_proposals;
+  db.exec(`DROP TABLE department_reviews; DROP TABLE department_proposals; DROP TABLE development_reviews; DROP TABLE development_proposals;
     DROP TABLE council_message_reviews; DROP TABLE council_messages; DROP TABLE objective_resolutions; DROP TABLE council_objectives;
     DROP TABLE council_closures; DROP TABLE council_reviews; DROP TABLE council_members; DROP TABLE council_goals;
     DROP TABLE work_holds; DROP TABLE work_abandonments; PRAGMA user_version=2`);
