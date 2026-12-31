@@ -68,3 +68,10 @@ This is not a production release. The agent namespace remains hard-disabled. No 
 ## Final staged checkpoint
 
 Core V4 and the latest Council/department fixture were re-tested: 101/101 Core and 60/60 Village/runtime/cross-repository tests, plus 2/2 Python source-probe fixture tests. No production service access or actual inference. The user requested continued independent development; no further source or activation assumptions were made. Source-pin values above refer to tested code commits, not the later documentation-only commit.
+
+
+## Nitro isolated acceptance checkpoint — 31 December 2026
+
+The operator supplied the complete TAP transcript for Core commit `34346d78773b29a23447771ebe999f8ee0975e3b`. The pinned shallow checkout succeeded. All **54/54 Genesis-specific Core tests passed**, with zero failures, cancellations or skips, in approximately 2.5 seconds of test-runner time on Nitro. The output included Node's experimental SQLite warning, not a test failure. This verifies the protected-state, decision adapter and related fixture tests in the Nitro environment; it does not demonstrate a real authenticated issuer, production queue or deployed agent.
+
+The updated Village candidate is `9d8d8f86c41df4514613b81cd70bd9631b1815a0` on the private live-aligned development branch. It contains the exact reviewed live permission policy plus five tests for the actual staged gateway. Local runtime tests passed 32/32. The next operator step is to run the Village registration/runtime and all three cross-repository fixtures against the updated immutable Core and Village code commits, in isolated temporary state. These new pins supersede the earlier acceptance-test pins for the next run. Do not copy credentials, start application services, enable agents, or perform a reboot during this fixture step.
