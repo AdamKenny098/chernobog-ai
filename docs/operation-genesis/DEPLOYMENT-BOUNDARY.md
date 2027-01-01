@@ -37,3 +37,7 @@ Nitro operator evidence `/home/omen/genesis-persistence.nLTsexlk`: pinned code v
 ## Staged owner Unix transport
 
 An exact gateway route `genesis/owner/{challenge,confirm}` is gated separately by `CHERNOBOG_GENESIS_GATEWAY_ENABLED=1` and both owner device lists, after existing gateway authentication. It relays the original bearer over a fixed Unix socket, never a service token or role assertion. The receiving handler independently checks the existing Overseer session endpoint for each challenge and confirmation. No listener opens on import; no socket/service installation or owner opt-in is present. The fixture test uses a real Unix socket and the production authentication function against a synthetic loopback session endpoint; revocation blocks confirmation. Live session authority and actual socket permissions remain to be tested before exposure.
+
+## Unix transport test result, 1 January 2027
+
+Nitro ran 67/67 Genesis tests successfully at `f001b6ca669d5e9b20a4d7bf1115b39a2f14aa1f`, including actual Unix socket communication with the fixture session authority. The two requested legacy unification test files did not load because the fresh dependency-free checkout lacked `better-sqlite3`; they are not counted as passed. A focused gateway regression now additionally checks that the default-disabled Genesis route, wrong device, wrong method, invalid bearer and unknown operations never reach the socket. Re-run the gateway suites in an isolated checkout with a verified compatible dependency before treating this gate as passed.

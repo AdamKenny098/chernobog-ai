@@ -148,3 +148,20 @@ test('relationship and Trade Hall detail routes use the fixed authenticated Vill
   ]);
 });
 
+
+test('Genesis routes require existing owner auth, separate opt-in and exact paths', async () => {
+  const enabled = { ...env, CHERNOBOG_GENESIS_GATEWAY_ENABLED: '1', CHERNOBOG_GENESIS_OWNER_DEVICES: 'owner' };
+  const path = 'genesis/owner/challenge';
+  assert.equal((await request(path, 'POST', {}, enabled, () => null)).status, 401);
+  assert.equal((await request(path, 'POST', {}, enabled, () => ({ deviceId: 'other' }))).status, 403);
+  const disabled = await request(path, 'POST', {});
+  assert.equal(disabled.status, 503);
+  assert.equal((await disabled.json()).error, 'genesis_gateway_disabled');
+  assert.equal((await request(path, 'POST', {}, { ...enabled, CHERNOBOG_GENESIS_OWNER_DEVICES: '' })).status, 403);
+  assert.equal((await request('genesis/owner/execute', 'POST', {}, enabled)).status, 404);
+  assert.equal((await request('genesis/owner/challenge/extra', 'POST', {}, enabled)).status, 404);
+  assert.equal((await request(path, 'GET', null, enabled)).status, 405);
+  // A legacy fixture bearer is accepted by the gateway fixture authenticator
+  // but must not be forwarded to the private Genesis socket.
+  assert.equal((await request(path, 'POST', {}, enabled)).status, 401);
+});
