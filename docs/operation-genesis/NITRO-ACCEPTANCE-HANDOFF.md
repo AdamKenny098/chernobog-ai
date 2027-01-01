@@ -80,3 +80,20 @@ The updated Village candidate is `9d8d8f86c41df4514613b81cd70bd9631b1815a0` on t
 ### Village acceptance invocation correction
 
 Operator's first Village run at `9d8d8f86c41df4514613b81cd70bd9631b1815a0` passed all 32 staged runtime tests. The registration test process failed to load TypeScript with `ERR_UNKNOWN_FILE_EXTENSION` under Nitro Node 22.22.1. The repository's package.json test script explicitly uses `--experimental-strip-types`; the acceptance invocation omitted that flag. Use the same flag for the isolated registration test on Nitro. The cross-repository suite did not run because the shell correctly stopped on the failed registration test process. No runtime logic or production configuration changes are required for this invocation correction; registration and cross-repository results remain pending.
+
+
+## Completed isolated Nitro acceptance — 1 January 2027
+
+Operator-supplied TAP transcripts verify the immutable Core `34346d78773b29a23447771ebe999f8ee0975e3b` and Village `9d8d8f86c41df4514613b81cd70bd9631b1815a0` code candidates:
+
+| Suite | Passed | Failed |
+| --- | ---: | ---: |
+| Core Genesis | 54 | 0 |
+| Village staged runtime | 32 | 0 |
+| Cross-repository fixture | 3 | 0 |
+| Village registration | 5 | 0 |
+| Total | 94 | 0 |
+
+Registration required a tooling workaround: Nitro's Node v22.22.1 lacks compiled-in TypeScript support (ERR_NO_TYPESCRIPT). The operator ran the existing Village TypeScript compiler via a temporary ESM loader restricted to the four reviewed registry source files in the exact isolated checkout. No install or service change occurred. Five registration tests then passed; the earlier load failures are retained as tooling evidence, not silently counted as test successes. The three cross-repository tests independently passed on Nitro (reviewed shared goal, persistent founding records and task recovery, private result receipt reconciliation). These use fixture principals/providers, not the live Overseer or actual inference. The final successful registration run checked the checkout SHA and clean status before starting.
+
+Next acceptance is a strictly isolated smoke of actual local inference using the staged adapter, synthetic role-specific context and the already-installed model. It must not grant tools, register/activate agents or treat generated text as evidence of actual work. The real authenticated authority binding, protected production storage, deployment/rollback, and physical restart acceptance remain pending.
