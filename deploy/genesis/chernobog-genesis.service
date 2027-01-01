@@ -1,0 +1,27 @@
+# Staged only. Do not enable until provisioned and reviewed.
+[Unit]
+Description=Chernobog Genesis dormant persistence host
+After=local-fs.target
+
+[Service]
+Type=simple
+User=chernobog-genesis
+Group=chernobog-genesis
+StateDirectory=chernobog-genesis
+StateDirectoryMode=0700
+UMask=0077
+WorkingDirectory=/opt/chernobog-genesis/current
+ExecStart=/usr/bin/flock -n /var/lib/chernobog-genesis/host.lock /usr/bin/node /opt/chernobog-genesis/current/deploy/genesis/passive-host.mjs
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=512M
+Restart=no
+
+# Intentionally no [Install] section. No automatic startup or activation.
