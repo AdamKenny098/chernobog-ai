@@ -1,0 +1,15 @@
+# Genesis deployment boundary (staged, 1 January 2027)
+
+Nitro evidence: Core `848cf69b4a8d4caff747219b8b9724454e8d1ec4` passed 62/62 tests. Live gateway fingerprints match the reviewed unification authority, gateway and Observatory authority blobs; previously the live Overseer mobile session/auth/store were source-reviewed. Existing owner identity is therefore established at source level, not yet exercised against a deployed Genesis endpoint.
+
+## Proposed deployment architecture, not installed
+
+- Keep existing Chernobog, Overseer, Agent Host, Village and phone deployments unchanged during staging. Do not copy their secrets or run a second writer on their state.
+- A dedicated non-login service principal, tentatively `chernobog-genesis`, owns one canonical private Genesis state directory and the protected domain store. Use the existing reviewed durable queue implementation with a separate Genesis-only namespace/state path, **not** a second writer on the legacy Agent Host queue. Legacy dispatch continues to reject all Genesis IDs; a future read-only projection represents true Genesis lifecycle to the Village. This is a proposed isolation adjustment, pending integration verification.
+- Owner controls enter only through the verified gateway identity boundary and independent Genesis opt-in/allowlist. The new bounded handler is route-less by default and has only challenge/confirm request types. It never trusts caller roles, arbitrary operations, or model output. A private authenticated transport and exact gateway routing must be reviewed before exposure; the phone relay/UI must preserve original owner authentication, not broad service secrets.
+- The existing Overseer and Agent Host share the `omen` UID; no privileged assertion can be based on that UID alone. A trusted deterministic supervisory component must enforce owner-approved policy inside the isolated authority host or a distinctly authenticated service. Existing Overseer messages can be proposals, never direct grants. No model can issue tickets or write protected state. Real queue admission, worker identity, and independently observed runtime evidence must be connected and verified separately.
+- New deployment must be reversible, owner-approved, and confined to a distinct service/account/state location; verify ownership, single writer, service sandbox, backup membership and restore, and model limits before activation. Do not register/enable founders, expose a route, or modify live services until these gates pass.
+
+## New staged HTTP interface
+
+`lib/genesis/owner-control-http.mjs` accepts exact POST challenge/confirm paths, bounded JSON and bearer syntax, and delegates to the typed owner control plane for actual reauthentication and exact-operation confirmation. No listener or gateway route is included. Disabled by default, no arbitrary command dispatch, no runtime evidence authority. Four focused tests are staged for Nitro. Production authorization, storage and physical restart are still outstanding.
