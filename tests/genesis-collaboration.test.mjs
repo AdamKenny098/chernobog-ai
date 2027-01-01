@@ -168,6 +168,9 @@ test("model context binds exact protected identity, approved goal and reviewed m
   assert.equal(result.executionAuthorized, false);
   assert.equal(result.payloadDigest, genesisModelTaskDigest(result.payload));
   assert.match(result.payload.prompt, /Foundry Director/);
+  assert.match(result.payload.prompt, /software-agent environment with an isometric pixel-art interface, not a physical settlement/);
+  assert.match(result.payload.prompt, /no live observations are supplied/);
+  assert.match(result.payload.prompt, /Distinguish a proposal from an observation/);
   assert.match(result.payload.prompt, /Reviewed design evidence/);
   assert.doesNotMatch(result.payload.prompt, /Unpublished private draft/);
   assert.equal(result.contextCounts.includedMessages, 1);
