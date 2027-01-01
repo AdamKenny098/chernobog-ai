@@ -41,3 +41,11 @@ An exact gateway route `genesis/owner/{challenge,confirm}` is gated separately b
 ## Unix transport test result, 1 January 2027
 
 Nitro ran 67/67 Genesis tests successfully at `f001b6ca669d5e9b20a4d7bf1115b39a2f14aa1f`, including actual Unix socket communication with the fixture session authority. The two requested legacy unification test files did not load because the fresh dependency-free checkout lacked `better-sqlite3`; they are not counted as passed. A focused gateway regression now additionally checks that the default-disabled Genesis route, wrong device, wrong method, invalid bearer and unknown operations never reach the socket. Re-run the gateway suites in an isolated checkout with a verified compatible dependency before treating this gate as passed.
+
+## Gateway regression result, 1 January 2027
+
+Nitro evidence `/home/omen/genesis-gateway-acceptance.2Pj2NXbJ`: 10/10 gateway and authority regression tests passed at `a9bd5f85080452869cd48dd340c55081f2401d61` using the existing Overseer better-sqlite3 installation (SQLite 3.53.2) via a staging-only symlink. Existing Observatory, tracker, cookbook, relationship and Trade Hall route tests passed. Genesis default-disabled, owner checks and exact-path rejection passed. No live route was installed.
+
+## Socket-activated owner host candidate
+
+`deploy/genesis/owner-host.mjs` requires one explicitly named systemd socket FD, a dedicated private state directory, non-root UID and restrictive umask, root-owned 0660 local socket with the configured gateway GID, and explicit owner-authority opt-in. It reopens an existing database; no implicit bootstrap or migration. The systemd unit templates share the passive host's state lock, bind no TCP listeners and restrict IP traffic to loopback for the existing session authority. Model revision intentionally remains unavailable pending trusted model inventory. No worker, agent dispatch or production route is enabled. A staging-only `--verify-rejection` probe requires a real negative session response (not just network failure). Positive enrolled-device authentication, actual socket ACL and live gateway rollout remain separate acceptance gates. Templates are not installed.

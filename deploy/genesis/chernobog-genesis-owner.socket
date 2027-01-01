@@ -1,0 +1,14 @@
+# Staged only. Socket permissions restrict direct callers to the gateway group.
+[Unit]
+Description=Chernobog Genesis owner-control Unix socket
+
+[Socket]
+ListenStream=/run/chernobog-genesis-owner.sock
+SocketUser=root
+SocketGroup=chernobog
+SocketMode=0660
+FileDescriptorName=genesis-owner
+RemoveOnStop=yes
+Service=chernobog-genesis-owner.service
+
+# No [Install] section.

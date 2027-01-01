@@ -1,0 +1,30 @@
+# Staged only. Requires reviewed environment and explicit owner enablement.
+[Unit]
+Description=Chernobog Genesis owner-control host
+Requires=chernobog-genesis-owner.socket
+After=chernobog-genesis-owner.socket
+
+[Service]
+Type=simple
+User=chernobog-genesis
+Group=chernobog-genesis
+StateDirectory=chernobog-genesis
+StateDirectoryMode=0700
+UMask=0077
+WorkingDirectory=/opt/chernobog-genesis/current
+EnvironmentFile=/etc/chernobog-genesis/owner-control.env
+ExecStart=/usr/bin/flock --no-fork -n /var/lib/chernobog-genesis/host.lock /usr/bin/node /opt/chernobog-genesis/current/deploy/genesis/owner-host.mjs
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=512M
+Restart=no
+
+# No [Install] section. Do not start before explicit opt-in.
