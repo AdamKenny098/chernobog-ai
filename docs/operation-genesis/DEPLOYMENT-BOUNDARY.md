@@ -13,3 +13,10 @@ Nitro evidence: Core `848cf69b4a8d4caff747219b8b9724454e8d1ec4` passed 62/62 tes
 ## New staged HTTP interface
 
 `lib/genesis/owner-control-http.mjs` accepts exact POST challenge/confirm paths, bounded JSON and bearer syntax, and delegates to the typed owner control plane for actual reauthentication and exact-operation confirmation. No listener or gateway route is included. Disabled by default, no arbitrary command dispatch, no runtime evidence authority. Four focused tests are staged for Nitro. Production authorization, storage and physical restart are still outstanding.
+
+
+## Nitro host preflight and transient isolation rehearsal
+
+Operator transcript verifies 66/66 Core tests at `0c0fe0533470fb2abda09ff7fe07625d11a2eeb6`. Existing gateway runs as `chernobog` with ProtectSystem=full and NoNewPrivileges=yes. Overseer and Agent Host run as shared `omen` with NoNewPrivileges=yes and ProtectSystem=no. No Genesis service, account or proposed state directory was present. No live change occurred.
+
+The staged `deploy/genesis/probe_service_boundary.mjs` must only be run using a disposable systemd DynamicUser unit with a private runtime directory under /run, strict filesystem protection, private network, empty effective capabilities, protected home, no-new-privileges and restrictive umask. The reviewed source is copied into a uniquely named root-owned temporary /run directory, not into a live application release. The probe verifies actual distinct UID, mode/ownership, immutable source, network namespace, and runs synthetic owner challenges, seed/model/hold/release and protected database reopen. Synthetic owner identity and installed inventory only; no real authentication, registration, network inference or production state. A successful transient run confirms OS-level isolation feasibility, not permanent storage or deployed service authority. The transient unit is collected; code staging remains under /run until cleanup/reboot. A failure is an isolation blocker; never weaken the sandbox to report a pass.
