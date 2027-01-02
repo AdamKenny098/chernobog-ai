@@ -22,10 +22,16 @@ async function fixture(t) {
   await once(server,'listening');
   const origin='http://127.0.0.1:'+server.address().port;
   const call=(path,method='POST',headers=json,body='{}')=>new Promise((resolve,reject)=>{
-    const req=request(origin,{path,method,headers},res=>{
+    // Frame each request explicitly; GET/DELETE rejection probes carry no
+    // body, and a deliberately rejected request cannot reuse a pooled socket.
+    const wireBody=['POST','PUT'].includes(method) ? body : '';
+    const req=request(origin,{path,method,agent:false,headers:{
+      ...headers, 'Content-Length':Buffer.byteLength(wireBody)
+    }},res=>{
       res.resume();res.on('end',()=>resolve(res.statusCode));
     });
-    req.on('error',reject);req.end(body);
+    req.on('error',error=>reject(new Error(method+' '+path+' transport error: '+error.code,{cause:error})));
+    req.end(wireBody);
   });
   return {calls,call};
 }
