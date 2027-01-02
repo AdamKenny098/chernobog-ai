@@ -123,7 +123,9 @@ try {
         assert.ok(ids.includes(agentId) && taskAdmissions.get(task.id)===admissionId(agentId));
         assert.equal(task.payload.executionMode,"model-only");
         assert.deepEqual(task.payload.toolRequests,[]);
-        return provider.generate({model,prompt:task.payload.prompt,temperature:0.15,numPredict:256,timeoutMs:120000,keepAlive:"5m"});
+        const execution = await provider.generate({model,prompt:task.payload.prompt,temperature:0.15,numPredict:256,timeoutMs:120000,keepAlive:"5m"});
+        // Canonical outer whitespace only, before digesting the durable receipt.
+        return {...execution,text:execution.text.trim()};
       },
       reviewTask:async ({execution}) => ({accepted:execution.done===true && execution.doneReason==="stop" &&
         execution.model===model && typeof execution.text==="string" && execution.text.trim()===execution.text &&
