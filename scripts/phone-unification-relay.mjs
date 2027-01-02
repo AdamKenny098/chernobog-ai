@@ -5,6 +5,11 @@ const pairedPaths = new Map([
   ['work-schedule/alkimii-roster', 'POST'],
 ]);
 
+const genesisPrefix = '/api/unification/v1/genesis';
+const inGenesis = path => path === genesisPrefix || path.startsWith(genesisPrefix + '/');
+const genesisPaths = new Set([genesisPrefix + '/owner/challenge', genesisPrefix + '/owner/confirm']);
+const jsonType = /^application\/json(?:\s*;\s*charset=utf-8)?$/i;
+
 const observatoryPrefix = '/api/unification/v1/observatory';
 const inObservatory = path => path === observatoryPrefix || path.startsWith(observatoryPrefix + '/');
 
@@ -75,8 +80,9 @@ export async function relayPairedPhoneRequest(req, res, { gateway, authority, fe
   const pairedRoute = target.pathname.startsWith(pairedPrefix) &&
     pairedPaths.get(target.pathname.slice(pairedPrefix.length)) === req.method;
   const observatory = inObservatory(rawPath) || inObservatory(target.pathname);
+  const genesis = inGenesis(rawPath) || inGenesis(target.pathname);
   // Never allow URL normalization to turn a traversal into another relay route.
-  if ((observatory || moduleRoute || pairedRoute) && rawPath !== target.pathname)
+  if ((genesis || observatory || moduleRoute || pairedRoute) && rawPath !== target.pathname)
     return send(400, '{"ok":false,"error":"invalid_path"}');
   if (observatory) {
     if (raw.includes('?')) return send(400, '{"ok":false,"error":"unsupported_query"}');
@@ -84,7 +90,15 @@ export async function relayPairedPhoneRequest(req, res, { gateway, authority, fe
     if (!method) return send(404, '{"ok":false,"error":"observatory_route_missing"}');
     if (method !== req.method) return send(405, '{"ok":false,"error":"method_not_allowed"}');
   }
-  const origin = observatory || (moduleRoute && ['GET', 'POST', 'PUT', 'DELETE'].includes(req.method)) ? gateway :
+  if (genesis) {
+    if (raw.includes('?')) return send(400, '{"ok":false,"error":"unsupported_query"}');
+    if (!genesisPaths.has(rawPath)) return send(404, '{"ok":false,"error":"genesis_route_missing"}');
+    if (req.method !== 'POST') return send(405, '{"ok":false,"error":"method_not_allowed"}');
+    const count = key => req.rawHeaders.filter((value, i) => i % 2 === 0 && value.toLowerCase() === key).length;
+    if (count('authorization') > 1 || count('content-type') !== 1 || !jsonType.test(req.headers['content-type'] ?? ''))
+      return send(400, '{"ok":false,"error":"invalid_request"}');
+  }
+  const origin = genesis || observatory || (moduleRoute && ['GET', 'POST', 'PUT', 'DELETE'].includes(req.method)) ? gateway :
     pairedRoute ? authority : null;
   if (!origin) return false;
   if (target.search) return send(400, '{"ok":false,"error":"unsupported_query"}');
@@ -97,7 +111,7 @@ export async function relayPairedPhoneRequest(req, res, { gateway, authority, fe
       const chunks = [];
       for await (const chunk of req.iterator({ destroyOnReturn: false })) {
         size += chunk.length;
-        if (size > 1048576) {
+        if (size > (genesis ? 4096 : 1048576)) {
           req.resume();
           return send(413, '{"ok":false,"error":"request_too_large"}');
         }
