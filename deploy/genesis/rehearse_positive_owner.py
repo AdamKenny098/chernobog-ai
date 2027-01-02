@@ -23,7 +23,7 @@ FILES = (
     "deploy/genesis/owner-host.mjs", "lib/genesis/authority-adapter.mjs",
     "lib/genesis/collaboration.mjs", "lib/genesis/department-proposals.mjs",
     "lib/genesis/founding-identities.mjs", "lib/genesis/identity.mjs",
-    "lib/genesis/linux-unix-listener.mjs", "lib/genesis/model-context.mjs",
+    "lib/genesis/linux-unix-listener.mjs", "lib/genesis/model-context.mjs", "lib/genesis/model-inventory.mjs",
     "lib/genesis/owner-control-http.mjs", "lib/genesis/owner-control-plane.mjs",
     "lib/genesis/owner-device-issuer.mjs", "lib/genesis/owner-unix-transport.mjs",
     "lib/genesis/protected-store.mjs", "lib/unification/authority.mjs",
@@ -94,13 +94,13 @@ def get_counts():
     # Only the disposable staging DB, never the existing Overseer database.
     return json.loads(capture("sudo", "/usr/bin/python3", "-c",
         "import sqlite3,json; db=sqlite3.connect('file:/var/lib/" + STAGE +
-        "/genesis.sqlite?mode=ro',uri=True); print(json.dumps({t:db.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in ('identities','audit','work_holds')})); db.close()"))
+        "/genesis.sqlite?mode=ro',uri=True); print(json.dumps({t:db.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in ('identities','profiles','audit','work_holds')})); db.close()"))
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--authorize-temporary-live-enrollment", action="store_true", required=True)
+    parser.add_argument("--configure-models", action="store_true")
     args = parser.parse_args()
-    del args
     check(os.getuid() != 0, "run as the operator, not root")
     os.umask(0o077)
     repo = Path(__file__).resolve().parents[2]
@@ -115,7 +115,7 @@ def main():
     for target in [*unit_files, SOCKPATH]:
         run("sudo", "test", "!", "-e", target)
         run("sudo", "test", "!", "-L", target)
-    check(get_counts() == {"identities": 0, "audit": 0, "work_holds": 0}, "stage is not empty")
+    check(get_counts() == {"identities": 3 if args.configure_models else 0, "profiles": 0, "audit": 1 if args.configure_models else 0, "work_holds": 0}, "unexpected initial stage state")
     work = Path(tempfile.mkdtemp(prefix="genesis-positive-", dir=Path.home()))
     code = capture("sudo", "mktemp", "-d", "/run/genesis-owner-code.XXXXXXXX")
     check(re.fullmatch(r"/run/genesis-owner-code\.[A-Za-z0-9]+", code), "invalid staged code directory")
@@ -190,6 +190,7 @@ UMask=0077
 WorkingDirectory={code}
 BindReadOnlyPaths={code}
 Environment=CHERNOBOG_GENESIS_OWNER_AUTHORITY_ENABLED=1
+Environment=CHERNOBOG_GENESIS_MODEL_INVENTORY_ENABLED={1 if args.configure_models else 0}
 Environment=CHERNOBOG_GENESIS_OWNER_DEVICES={device_id}
 Environment=CHERNOBOG_UNIFICATION_OWNER_DEVICES={device_id}
 Environment=CHERNOBOG_UNIFICATION_OVERSEER_ORIGIN={ORIGIN}
@@ -228,16 +229,27 @@ Service={SERVICE}
         run("sudo", "systemctl", "daemon-reload")
         subprocess.run(["sudo", "systemctl", "reset-failed", SERVICE, SOCKET], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         run("sudo", "systemctl", "start", SOCKET)
-        seed = {"kind": "seed-founders"}
-        status, challenge = private_request("challenge", {"command": seed}, token)
-        check(status == 200 and challenge["data"]["executionAuthorized"] is False, "positive challenge failed")
-        challenge_id = challenge["data"]["id"]
-        status, result = private_request("confirm", {"command": seed, "challengeId": challenge_id}, token)
-        check(status == 200 and result["data"]["executionAuthorized"] is False and
-              len(result["data"]["result"]) == 3, "positive seed confirmation failed")
-        print("PASS: three dormant founding records seeded by exact confirmed owner operation", flush=True)
-        status, _ = private_request("confirm", {"command": seed, "challengeId": challenge_id}, token)
-        check(status == 403, "confirmation replay accepted")
+        def confirm(command, expected_status=200):
+            status, challenge = private_request("challenge", {"command": command}, token)
+            check(status == 200 and challenge["data"]["executionAuthorized"] is False, "positive challenge failed")
+            challenge_id = challenge["data"]["id"]
+            status, result = private_request("confirm", {"command": command, "challengeId": challenge_id}, token)
+            check(status == expected_status, "unexpected confirmation status")
+            if expected_status == 200:
+                check(result["data"]["executionAuthorized"] is False, "unexpected execution authorization")
+            status, _ = private_request("confirm", {"command": command, "challengeId": challenge_id}, token)
+            check(status == 403, "confirmation replay accepted")
+            return result
+        if args.configure_models:
+            confirm({"kind": "set-model", "agentId": "genesis-production", "revision": 1, "model": "genesis-missing-fixture:never"}, 403)
+            print("PASS: missing model rejected by live inventory", flush=True)
+            for agent in ("genesis-production", "genesis-visuals", "genesis-surveillance"):
+                confirm({"kind": "set-model", "agentId": agent, "revision": 1, "model": "gemma3:4b"})
+            print("PASS: three independently confirmed installed model profiles", flush=True)
+        else:
+            result = confirm({"kind": "seed-founders"})
+            check(len(result["data"]["result"]) == 3, "positive seed confirmation failed")
+            print("PASS: three dormant founding records seeded by exact confirmed owner operation", flush=True)
         hold = {"kind": "hold", "agentId": "genesis-production", "reason": "temporary revocation rehearsal"}
         status, challenge = private_request("challenge", {"command": hold}, token)
         check(status == 200, "revocation challenge failed")
@@ -249,10 +261,10 @@ Service={SERVICE}
         print("PASS: replay and revoked confirmation denied", flush=True)
         run("sudo", "systemctl", "stop", SOCKET, SERVICE)
         counts = get_counts()
-        check(counts == {"identities": 3, "audit": 1, "work_holds": 0}, "unexpected durable state")
-        print("PASS: three durable identities; one seed audit; no hold or execution", flush=True)
+        check(counts == {"identities": 3, "profiles": 3 if args.configure_models else 0, "audit": 4 if args.configure_models else 1, "work_holds": 0}, "unexpected durable state")
+        print("PASS: durable identity/profile counts and exact audit; no hold or execution", flush=True)
         (work / "result.json").write_text(json.dumps({"passed": True, "counts": counts, "revoked": revoked}) + "\n")
-        print("GENESIS_POSITIVE_OWNER_REHEARSAL_PASSED", flush=True)
+        print("GENESIS_LIVE_MODEL_PROFILE_REHEARSAL_PASSED" if args.configure_models else "GENESIS_POSITIVE_OWNER_REHEARSAL_PASSED", flush=True)
     finally:
         try:
             if enrollment_attempted and not revoked:

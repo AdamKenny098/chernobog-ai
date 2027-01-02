@@ -57,3 +57,11 @@ Nitro evidence `/home/omen/genesis-owner-host.FuZSFv07`: root:chernobog 0660 soc
 ## Live negative authority acceptance, 2 January 2027
 
 Nitro evidence `/home/omen/genesis-owner-retry.LPsi1bWQ`: 2/2 Linux descriptor tests passed; pinned sources verified; real root:chernobog 0660 socket, legacy account denied, actual Overseer session endpoint rejected invalid credential, kernel descriptor verified, isolated host UID 65038 ready with dispatch/model revision disabled, and private owner challenge returned HTTP 403. Full negative service rehearsal passed and temporary units were removed. The next positive rehearsal explicitly creates one temporary real enrolled mobile device via the existing local administrative enrollment API, opts it into the staging service only, seeds dormant records, revokes it, verifies denial and leaves a revoked audit record. Never use, export or rotate the owner's S26 credential. This is an operator-authorized live enrollment mutation, not a production gateway change or founder activation. The stage must start empty and source fingerprints must match before enrollment.
+
+## Positive authority acceptance, 2 January 2027
+
+Nitro evidence `/home/omen/genesis-positive-8eqcvh5a`: reviewed live enrollment/session/revocation source hashes matched. Actual temporary enrolled-device session succeeded. Exact owner confirmation seeded three dormant founding records. Temporary device revoked, replay and revoked confirmation denied, state verified as three identities and one audit with no hold or execution. No S26 credential used, no production route installed. Staging database remains the single canonical rehearsal state.
+
+## Model inventory and owner profile candidate
+
+Owner-host now has a separately opt-in, read-only local Ollama tags inventory, strict response size/name validation and five-second freshness. Model mutation refreshes before final reauthentication and exact ticket issuance. No generation endpoint is used. Missing/invalid/stale inventory yields no installed models. The updated positive rehearsal can explicitly configure three separate revision-1 `gemma3:4b` profiles in the already seeded stage, rejecting a missing model, rechecking replay/revocation, and leaving a revoked temporary audit enrollment. No execution or production activation. Tests and live inventory rehearsal pending.

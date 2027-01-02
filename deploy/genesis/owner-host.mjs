@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { openGenesisOwnerControlPlane } from "../../lib/genesis/owner-control-plane.mjs";
 import { createGenesisOwnerUnixServer } from "../../lib/genesis/owner-unix-transport.mjs";
 import { assertLinuxUnixListener } from "../../lib/genesis/linux-unix-listener.mjs";
+import { createGenesisModelInventory } from "../../lib/genesis/model-inventory.mjs";
 import { authenticateOwnerDevice } from "../../lib/unification/authority.mjs";
 
 const env = process.env;
@@ -42,11 +43,14 @@ if (verifyRejection) {
   if (result !== null) throw new Error("GENESIS_LIVE_AUTH_REJECTION_FAILED");
   console.log("GENESIS_LIVE_AUTH_REJECTION_PASSED");
 }
-// No implicit initialization, migration or model inventory. Model revision
-// remains blocked until a separately reviewed live inventory adapter exists.
+// Model inventory is independently opt-in and read-only; no generation.
+const inventoryEnabled = env.CHERNOBOG_GENESIS_MODEL_INVENTORY_ENABLED === "1";
+const inventory = createGenesisModelInventory({ enabled: inventoryEnabled });
+// No implicit initialization or migration.
 const plane = openGenesisOwnerControlPlane({
   file: path.join(directory, "genesis.sqlite"), env,
-  create: false, migrate: false, getInstalledModels: () => []
+  create: false, migrate: false, getInstalledModels: inventory.getInstalledModels,
+  refreshInstalledModels: inventory.refresh
 });
 const server = createGenesisOwnerUnixServer({ controlPlane: plane, enabled: true });
 try {
@@ -54,7 +58,7 @@ try {
   await once(server, "listening");
   console.log("GENESIS_OWNER_DESCRIPTOR_VERIFIED");
   console.log("GENESIS_OWNER_HOST_READY", JSON.stringify({
-    uid: process.getuid(), socket: "systemd-unix", dispatch: "disabled", modelRevision: "disabled"
+    uid: process.getuid(), socket: "systemd-unix", dispatch: "disabled", modelRevision: inventoryEnabled ? "inventory-gated" : "disabled"
   }));
   await new Promise(resolve => {
     const stop = () => resolve();
