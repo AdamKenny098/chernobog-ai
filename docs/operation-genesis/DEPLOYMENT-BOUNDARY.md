@@ -65,3 +65,11 @@ Nitro evidence `/home/omen/genesis-positive-8eqcvh5a`: reviewed live enrollment/
 ## Model inventory and owner profile candidate
 
 Owner-host now has a separately opt-in, read-only local Ollama tags inventory, strict response size/name validation and five-second freshness. Model mutation refreshes before final reauthentication and exact ticket issuance. No generation endpoint is used. Missing/invalid/stale inventory yields no installed models. The updated positive rehearsal can explicitly configure three separate revision-1 `gemma3:4b` profiles in the already seeded stage, rejecting a missing model, rechecking replay/revocation, and leaving a revoked temporary audit enrollment. No execution or production activation. Tests and live inventory rehearsal pending.
+
+## Live owner-confirmed profiles, 2 January 2027
+
+Nitro evidence `/home/omen/genesis-positive-zuru7ocy`: 71/71 Genesis tests passed. Actual local model inventory rejected a missing model. Three independent owner-confirmed revision-1 `gemma3:4b` profiles persisted, exactly four total owner audit rows, no hold or execution; temporary enrollment revoked and replay rejected. No S26 credential or production route involved.
+
+## Fixed commissioning plan candidate
+
+The one-shot `deploy/genesis/commission-host.mjs` uses the existing seeded staging database, reviewed Village staging queue and runner from `23b3f221830c7ab233e620cd776206600c6a52f7`, local Ollama and a distinct deterministic operator-approved supervisory principal. It is not the live Overseer chat process. Only fixed three departmental proposal objectives are permitted; no tools, generic command API, model changes, artifact approval, objective fulfillment or production activation. Each admission is bound to independently queried queue state, model-only payload and private exact-scope ticket. Result receipts are recorded, not semantic approval. Separate `--verify` process checks durable receipts without generation. The run refuses preexisting commissioning state; partial failure requires inspection, never automatic retry. Both modes require a staging-only service directory and explicit operator approval. Actual Nitro execution pending.
