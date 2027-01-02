@@ -99,3 +99,9 @@ Nitro evidence `/home/omen/genesis-resident-install.uaPSfjgg`: recovery source a
 ## Resident boot baseline and backup discovery, 2 January 2027
 
 Nitro evidence `/home/omen/genesis-boot-audit.lSN1JYTE`: read-only resident audit passed, boot ID `c05b1e74-4555-48e9-985a-257930c1714f`, resident UID 992, PID 505572 at acceptance, exact original receipt digests, fresh projection age 7s, dispatch disabled. This is the before-reboot baseline; no changed boot ID yet. Existing `homelab-backup.service` and `homelab-backup.timer` are present, timer enabled, Restic executable /usr/bin/restic. Existing backup status and Trade Hall timers enabled. Actual Genesis snapshot membership and backup credential mechanism still require operator inspection; no backup job has been changed or run for Genesis.
+
+## Backup repository boundary, 2 January 2027
+
+Operator inspection: existing root homelab backup uses /usr/local/sbin/homelab-backup.sh, explicit RESTIC_PASSWORD_FILE assignment (no password output), local /srv/backups/restic-repo on the same ext4 root logical volume. Its backup tag is homelab and retention is scoped to homelab. Genesis explicit path was absent. The local recovery copy and same-disk repository do not establish off-machine or disk-failure protection.
+
+`backup-resident.py` is an explicit one-time local Restic backup candidate. It reuses only a validated literal private password-file assignment, does not source the old script or modify retention, checks repository access before briefly stopping the dormant resident, locks state, verifies clean database and confirmed receipts, backs up exact state files and pinned release/unit under separate genesis-state tag, restarts even after backup failure, verifies exact snapshot membership and every file checksum by reading it back. No production worker is active; a future active worker will need coordinated quiescing. No schedule or retention added here; local backup acceptance pending.
