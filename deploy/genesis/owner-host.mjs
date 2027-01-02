@@ -4,6 +4,7 @@ import path from "node:path";
 import { once } from "node:events";
 import { openGenesisOwnerControlPlane } from "../../lib/genesis/owner-control-plane.mjs";
 import { createGenesisOwnerUnixServer } from "../../lib/genesis/owner-unix-transport.mjs";
+import { assertLinuxUnixListener } from "../../lib/genesis/linux-unix-listener.mjs";
 import { authenticateOwnerDevice } from "../../lib/unification/authority.mjs";
 
 const env = process.env;
@@ -29,6 +30,9 @@ const socket = lstatSync(socketPath);
 if (!socket.isSocket() || socket.uid !== 0 || (socket.mode & 0o777) !== 0o660 ||
     !/^[0-9]+$/.test(env.GENESIS_GATEWAY_GID ?? "") ||
     socket.gid !== Number(env.GENESIS_GATEWAY_GID)) throw new Error("GENESIS_OWNER_INVALID_SOCKET_PERMISSIONS");
+// Node does not guarantee a pathname from server.address() when adopting a
+// pre-opened Unix FD. Verify the actual inherited Linux listening socket first.
+assertLinuxUnixListener(3, socketPath);
 if (verifyRejection) {
   // Synthetic credential, sent only to the independently configured local
   // session endpoint. Availability failure is not accepted as rejection.
@@ -48,7 +52,7 @@ const server = createGenesisOwnerUnixServer({ controlPlane: plane, enabled: true
 try {
   server.listen({ fd: 3 });
   await once(server, "listening");
-  if (server.address() !== socketPath) throw new Error("GENESIS_OWNER_UNEXPECTED_LISTENER");
+  console.log("GENESIS_OWNER_DESCRIPTOR_VERIFIED");
   console.log("GENESIS_OWNER_HOST_READY", JSON.stringify({
     uid: process.getuid(), socket: "systemd-unix", dispatch: "disabled", modelRevision: "disabled"
   }));
