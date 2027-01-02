@@ -120,12 +120,13 @@ def main():
     code = capture("sudo", "mktemp", "-d", "/run/genesis-owner-code.XXXXXXXX")
     check(re.fullmatch(r"/run/genesis-owner-code\.[A-Za-z0-9]+", code), "invalid staged code directory")
     run("sudo", "chmod", "0755", code)
+    for directory in ("deploy", "deploy/genesis", "lib", "lib/genesis", "lib/unification"):
+        run("sudo", "install", "-d", "-m", "0755", str(Path(code) / directory))
     for rel in FILES:
         src = repo / rel
         check(src.is_file() and not src.is_symlink(), "invalid source: " + rel)
         check(blob(src) == capture("git", "-C", str(repo), "rev-parse", "HEAD:" + rel), "source mismatch: " + rel)
         target = Path(code) / rel
-        run("sudo", "install", "-d", "-m", "0755", str(target.parent))
         run("sudo", "install", "-m", "0644", str(src), str(target))
         check(blob(target) == blob(src), "staged source mismatch: " + rel)
     # Unique installation identity permits exact cleanup even if enrollment
