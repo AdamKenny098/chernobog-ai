@@ -1,0 +1,29 @@
+[Unit]
+Description=Chernobog Genesis dormant founding-agent resident
+After=local-fs.target
+[Service]
+Type=simple
+User=chernobog-genesis
+Group=chernobog-genesis
+StateDirectory=chernobog-genesis
+StateDirectoryMode=0700
+RuntimeDirectory=chernobog-genesis-status
+RuntimeDirectoryMode=0755
+UMask=0077
+Environment=GENESIS_RESIDENT_VERIFY=1
+Environment=GENESIS_COMMISSIONING_APPROVED=1
+WorkingDirectory=@RELEASE@/core
+ExecStart=/usr/bin/flock --no-fork -n /var/lib/chernobog-genesis/host.lock /usr/bin/node @RELEASE@/core/deploy/genesis/resident-host.mjs
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=512M
+Restart=no
+[Install]
+WantedBy=multi-user.target

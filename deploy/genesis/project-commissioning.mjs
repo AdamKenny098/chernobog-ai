@@ -7,7 +7,9 @@ import { FOUNDING_IDENTITIES } from "../../lib/genesis/founding-identities.mjs";
 import { parseProtectedIdentity, protectedIdentityDigest } from "../../lib/genesis/identity.mjs";
 const configured=process.env.STATE_DIRECTORY;
 assert.ok(process.platform==="linux" && process.getuid()!==0 && process.umask()===0o077);
-assert.match(configured??"",/^\/var\/lib\/genesis-stage-[a-f0-9]{8}$/);
+const permanent=configured==="/var/lib/chernobog-genesis";
+if(permanent) assert.equal(process.env.GENESIS_RESIDENT_VERIFY,"1");
+else assert.match(configured??"",/^\/var\/lib\/genesis-stage-[a-f0-9]{8}$/);
 const directory=realpathSync(configured);
 assert.ok(directory===configured || directory===path.join("/var/lib/private",path.basename(configured)));
 const dir=lstatSync(directory), file=path.join(directory,"genesis.sqlite"), info=lstatSync(file);
@@ -30,5 +32,5 @@ try {
     return {id:original.stableId,role:original.roleLabel,department:original.department,identityRevision:row.revision,
       model:profile.model,profileRevision:profile.revision,confirmedReceipts,status:"dormant"};
   });
-  console.log(JSON.stringify({version:1,source:"staging",observedAt:new Date().toISOString(),executionEnabled:false,agents}));
+  console.log(JSON.stringify({version:1,source:permanent?"production":"staging",observedAt:new Date().toISOString(),executionEnabled:false,agents}));
 } finally {db.close();}
